@@ -159,12 +159,16 @@ In development mode, if the frontend keeps showing an old style after switching 
 
 | Login | Role(s) | Responsibilities |
 |---|---|---|
-| **nbilyj** | _To complete by the team (e.g. Tech Lead, Developer)_ | Game service: rules engine, rooms, game WebSocket protocol, bots, matchmaking and ELO, reconnection and AFK handling, game tests. Later the frontend redesign (card skins, table colors, game effects, mobile layout) and the spectator page |
-| **nbarbosa** | _To complete by the team (e.g. DevOps, Developer)_ | Infrastructure: Docker multi-stage builds, Compose, Docker secrets, Nginx gateway and HTTPS, CI pipeline, Prometheus and Grafana. Auth service (cookies, account deletion, password change), chat service (persistent DMs, offline delivery, friend event relay), Privacy Policy and Terms of Service pages |
-| **gtourdia** | _To complete by the team (e.g. PO, Developer)_ | Frontend: friends drawer and chat UI, real-time friend requests and unread badges, home page, Rules page, leaderboard page, navbar drawer, debug header. Makefile rules (install, up/down, seed users, seed leaderboard) |
-| **kebertra** | _To complete by the team (e.g. PM, Developer)_ | Frontend architecture: React Router tree, route guards, auth provider with the 2FA step, game and chat providers, WebSocket hook with reconnection, lobby and room pages, first game board, profile page with stats and history. `.env.example` and the idempotent Makefile |
+| **nbilyj** | Product Owner, Tech Lead, Developer | Game service: rules engine, rooms, game WebSocket protocol, bots, matchmaking and ELO, reconnection and AFK handling, game tests. Later the frontend redesign (card skins, table colors, game effects, mobile layout) and the spectator page |
+| **nbarbosa** | DevOps, Developer | Infrastructure: Docker multi-stage builds, Compose, Docker secrets, Nginx gateway and HTTPS, CI pipeline, Prometheus and Grafana. Auth service (cookies, account deletion, password change), chat service (persistent DMs, offline delivery, friend event relay), Privacy Policy and Terms of Service pages |
+| **gtourdia** | Developer (frontend / UI) | Frontend: friends drawer and chat UI, real-time friend requests and unread badges, home page, Rules page, leaderboard page, navbar drawer, debug header. Makefile rules (install, up/down, seed users, seed leaderboard) |
+| **kebertra** | Project Manager, Developer | Frontend architecture: React Router tree, route guards, auth provider with the 2FA step, game and chat providers, WebSocket hook with reconnection, lobby and room pages, first game board, profile page with stats and history. `.env.example` and the idempotent Makefile |
 
-> The subject requires PO, PM and Tech Lead roles to be stated clearly. The team must fill the "Role(s)" column above. The responsibilities column is written from the Git history.
+- **Product Owner** (nbilyj): holds the product vision, decides which features are built and in what order, and validates finished work.
+- **Project Manager** (kebertra): organizes meetings and planning, follows progress and deadlines, and unblocks team members.
+- **Tech Lead** (nbilyj): chooses the architecture and technologies, sets code quality rules, and reviews critical changes.
+- **DevOps** (nbarbosa): Docker, CI, HTTPS gateway, secrets and monitoring.
+- Every member is also a **Developer**: writes features, reviews pull requests, tests and documents their work.
 
 ---
 
@@ -173,7 +177,7 @@ In development mode, if the frontend keeps showing an old style after switching 
 - **Work organization**: one feature per Git branch (`feat/...`, `fix/...`, `docs/...`). Each branch goes to `dev` through a GitHub pull request reviewed by another member, and `dev` goes to `main` for releases. Commit messages follow the Conventional Commits style (`feat(game): ...`, `fix(frontend): ...`).
 - **Quality gate**: every pull request runs the CI pipeline (lint, security audit, unit and integration tests, Docker build and healthchecks, secret scanning). See [Tests and CI](#tests-and-ci).
 - **Tools**: GitHub (repository, pull requests, reviews, Actions).
-- **Meetings and communication**: _to complete by the team (e.g. weekly meeting, Discord server, task board used)._
+- **Meetings and communication**: a Discord server for day-to-day discussion, questions and code review requests. Decisions (features, priorities, task split) were made together in person at 42.
 
 ---
 
@@ -931,7 +935,8 @@ The subject asks for **14 points** (Major = 2, Minor = 1); bonus modules count u
   - card-game redesign: own SNS identity, card skins, table colors;
   - game feedback: bluff pop-up, penalty bursts, callouts, playable-card highlight;
   - multi-row hand and the portrait phone layout;
-  - live games list and spectator page.
+  - live games list and spectator page;
+  - match stats: opponents and ELO change in the match history, ELO progress chart, achievements.
 - **Other**: the WebSocket guide (`game-websocket.md`) and API testing notes.
 - **Challenges**:
   - keeping timers consistent when a player plays a few ms before the end of their turn (the next player's timer is always restarted);
@@ -952,7 +957,10 @@ The subject asks for **14 points** (Major = 2, Minor = 1); bonus modules count u
   - game invites in messages;
   - real-time friend events relayed from the user service.
 - **Legal pages**: Privacy Policy and Terms of Service.
-- **Challenges**: _to complete._
+- **Challenges**:
+  - designing the microservice architecture: splitting auth, user, chat and game into separate services that share one database schema and talk through the Nginx gateway;
+  - handling the chat WebSocket: persistent messages, delivery to offline users, and friend events relayed in real time from the user service;
+  - building two separate targets (dev and prod) from the same Dockerfiles, so each container can run with hot reload in development or as a small production image.
 
 ### gtourdia
 - **Friends drawer and direct chat**: the right-side tab and drawer, friend requests and list (accept, decline, remove), the chat panel with unread badges, and the real-time friend and message events (`useChat`).
@@ -975,7 +983,9 @@ The subject asks for **14 points** (Major = 2, Minor = 1); bonus modules count u
 - **Profile page**: stats, history and edit.
 - **Responsive work**: small screens and landscape phones.
 - **Project setup**: `.env.example` with configurable ports and database settings, idempotent Makefile with `install` and help.
-- **Challenges**: _to complete._
+- **Challenges**:
+  - choosing a frontend architecture that stays clear as the app grows: one route tree with guards, and providers (auth, game, chat) mounted once for the whole session so sockets are not reopened on every page;
+  - finding a good-looking, consistent design for the first versions of the lobby, waiting room and game board.
 
 ---
 
