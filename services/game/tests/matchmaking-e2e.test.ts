@@ -13,16 +13,16 @@ import { isValidPlay } from "../src/engine/rules.js";
 process.env.BOT_MIN_DELAY_MS = "500";
 process.env.BOT_EXTRA_DELAY_MS = "1000";
 
-// Délais courts pour les tests : doivent être définis AVANT de charger le gateway
+// Short delays for the tests: must be set BEFORE loading the gateway
 const TICK_MS = 100;
 const JOIN_TIMEOUT_MS = 500;
 const GRACE_MS = 300;
 process.env.MATCHMAKING_TICK_MS = String(TICK_MS);
 process.env.GAME_JOIN_TIMEOUT_MS = String(JOIN_TIMEOUT_MS);
 process.env.RECONNECT_GRACE_MS = String(GRACE_MS);
-// playToEnd joue des parties entieres a la vitesse de la machine : bien plus
-// de 50 messages/s par joueur, la limite anti-flood les couperait au hasard
-// (elle est testee avec ses vraies valeurs dans e2e-ws-session)
+// playToEnd plays whole games at machine speed: far more
+// than 50 messages/s per player, the anti-flood limit would cut them at random
+// (it is tested with its real values in e2e-ws-session)
 process.env.WS_MSG_PER_SECOND = "100000";
 process.env.WS_MSG_BURST = "100000";
 
@@ -52,27 +52,32 @@ function sleep(ms: number) {
 }
 
 // ============================================================
-// FAUSSE BASE DE DONNÉES
+// FAKE DATABASE
 // ============================================================
 
-// Stocke vraiment les utilisateurs et les matchs, pour vérifier les ELO
+// Really stores the users and the matches, to check the ELOs
 function createDb() {
   const users = new Map<
     string,
-    { id: string; username: string; elo: number }
+    { id: string; username: string; avatarUrl: string; elo: number }
   >();
   const matches: any[] = [];
 
   function ensure(id: string) {
     if (!users.has(id))
-      users.set(id, { id, username: `user_${id}`, elo: 1000 });
+      users.set(id, {
+        id,
+        username: `user_${id}`,
+        avatarUrl: `/avatars/${id}.png`,
+        elo: 1000,
+      });
     return users.get(id)!;
   }
 
   const prisma = {
     user: {
       findUnique: async ({ where }: any) => {
-        // Les ids "ghost_..." simulent un utilisateur supprimé de la base
+        // The "ghost_..." ids simulate a user deleted from the database
         if (where.id.startsWith("ghost")) return null;
         return { ...ensure(where.id) };
       },
@@ -160,14 +165,14 @@ async function connectUser(server: Server, userId: string): Promise<WebSocket> {
   const { ws, firstMsg } = await connectWs(server.port, token);
   assert(
     firstMsg.type === "connected",
-    `Doit recevoir connected, a reçu ${JSON.stringify(firstMsg)}`,
+    `Should receive connected, got ${JSON.stringify(firstMsg)}`,
   );
   server.sockets.push(ws);
   return ws;
 }
 
-// failOnError : rejette dès qu'une erreur arrive. À désactiver pour les attentes
-// longues (fin de partie, ELO), qui ne doivent pas échouer sur un coup refusé.
+// failOnError: rejects as soon as an error arrives. Turn it off for long
+// waits (game end, ELO), which must not fail on a refused move.
 function waitForMessage(
   ws: WebSocket,
   type: string,
@@ -184,7 +189,7 @@ function waitForMessage(
       if (failOnError && msg.type === "error" && type !== "error") {
         clearTimeout(timeout);
         ws.off("message", handler);
-        reject(new Error(`Erreur serveur: ${JSON.stringify(msg)}`));
+        reject(new Error(`Server error: ${JSON.stringify(msg)}`));
         return;
       }
       if (msg.type === type) {
@@ -197,7 +202,7 @@ function waitForMessage(
   });
 }
 
-// Collecte tous les messages reçus pendant `ms` millisecondes
+// Collects all the messages received during `ms` milliseconds
 function collect(ws: WebSocket, ms: number): Promise<any[]> {
   return new Promise((resolve) => {
     const messages: any[] = [];
@@ -235,7 +240,7 @@ interface Player {
   ws: WebSocket;
 }
 
-// Connecte un joueur, lui donne un ELO et le met dans la file
+// Connects a player, gives them an ELO and puts them in the queue
 async function queuePlayer(server: Server, elo = 1000): Promise<Player> {
   const id = uniqueUserId();
   server.db.setElo(id, elo);
@@ -245,7 +250,7 @@ async function queuePlayer(server: Server, elo = 1000): Promise<Player> {
   return { id, ws };
 }
 
-// Met plusieurs joueurs dans la file et attend qu'ils reçoivent tous match_found
+// Puts several players in the queue and waits until they all receive match_found
 async function queueAndMatch(server: Server, elos: number[]) {
   const players: Player[] = [];
   for (const elo of elos) players.push(await queuePlayer(server, elo));
@@ -255,7 +260,7 @@ async function queueAndMatch(server: Server, elos: number[]) {
   return { players, found, gameId: found[0].gameId as string };
 }
 
-// Fait rejoindre la partie à tous les joueurs
+// Makes all the players join the game
 async function joinAll(players: Player[], gameId: string) {
   for (const p of players) {
     send(p.ws, { type: "join_game", gameId });
@@ -263,7 +268,7 @@ async function joinAll(players: Player[], gameId: string) {
   }
 }
 
-// Attend le prochain game_updated ou la prochaine erreur sur ce socket
+// Waits for the next game_updated or the next error on this socket
 function nextUpdateOrError(ws: WebSocket, timeoutMs = 5000): Promise<any> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -282,8 +287,8 @@ function nextUpdateOrError(ws: WebSocket, timeoutMs = 5000): Promise<any> {
   });
 }
 
-// Joue la partie jusqu'au bout : chaque joueur pose la première carte que le moteur
-// accepte (même règle que le serveur), sinon pioche. Si un coup est refusé, il pioche.
+// Plays the game to the end: each player plays the first card the engine
+// accepts (same rule as the server), otherwise draws. If a move is refused, they draw.
 async function playToEnd(server: Server, players: Player[], gameId: string) {
   const byId = new Map(players.map((p) => [p.id, p.ws]));
   for (let turn = 0; turn < 3000; turn++) {
@@ -322,12 +327,12 @@ async function playToEnd(server: Server, players: Player[], gameId: string) {
       const drawReply = await response;
       if (drawReply.type === "error") {
         throw new Error(
-          `Pioche refusée pour ${current.userId} : ${drawReply.message}`,
+          `Draw refused for ${current.userId} : ${drawReply.message}`,
         );
       }
     }
   }
-  throw new Error("La partie ne s'est pas terminée en 3000 coups");
+  throw new Error("The game did not end within 3000 moves");
 }
 
 // ============================================================
@@ -335,9 +340,9 @@ async function playToEnd(server: Server, players: Player[], gameId: string) {
 // ============================================================
 
 const tests = [
-  // ---------------- Entrée et sortie de la file ----------------
+  // ---------------- Entering and leaving the queue ----------------
 
-  test("queue: join_queue répond queue_joined avec l'ELO du joueur", async () => {
+  test("queue: join_queue answers queue_joined with the player's ELO", async () => {
     await withServer(async (server) => {
       const id = uniqueUserId();
       server.db.setElo(id, 1337);
@@ -346,64 +351,61 @@ const tests = [
       send(ws, { type: "join_queue" });
       const msg = await waitForMessage(ws, "queue_joined");
 
-      assert(msg.elo === 1337, `L'ELO doit être 1337, vaut ${msg.elo}`);
-      assert(server.queueManager.has(id), "Le joueur doit être dans la file");
+      assert(msg.elo === 1337, `The ELO must be 1337, is ${msg.elo}`);
+      assert(server.queueManager.has(id), "The player must be in the queue");
     });
   }),
 
-  test("queue: un nouveau joueur part de 1000", async () => {
+  test("queue: a new player starts at 1000", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId());
       send(ws, { type: "join_queue" });
       const msg = await waitForMessage(ws, "queue_joined");
-      assert(
-        msg.elo === 1000,
-        `L'ELO de départ doit être 1000, vaut ${msg.elo}`,
-      );
+      assert(msg.elo === 1000, `The starting ELO must be 1000, is ${msg.elo}`);
     });
   }),
 
-  test("queue: refuse d'entrer deux fois", async () => {
+  test("queue: refuses to join twice", async () => {
     await withServer(async (server) => {
       const p = await queuePlayer(server);
       send(p.ws, { type: "join_queue" });
       const err = await waitForMessage(p.ws, "error");
       assert(
         err.message === "Already in queue",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
       assert(
         server.queueManager.size() === 1,
-        "Le joueur ne doit être qu'une fois dans la file",
+        "The player must be in the queue only once",
       );
     });
   }),
 
-  test("queue: leave_queue répond queue_left et retire le joueur", async () => {
+  test("queue: leave_queue answers queue_left and removes the player", async () => {
     await withServer(async (server) => {
       const p = await queuePlayer(server);
       send(p.ws, { type: "leave_queue" });
       await waitForMessage(p.ws, "queue_left");
       assert(
         !server.queueManager.has(p.id),
-        "Le joueur ne doit plus être dans la file",
+        "The player must no longer be in the queue",
       );
     });
   }),
 
-  test("queue: leave_queue sans être dans la file → erreur", async () => {
+  test("queue: leave_queue without being in the queue → error", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId());
       send(ws, { type: "leave_queue" });
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Not in queue",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("queue: peut revenir dans la file après en être sorti", async () => {
+  test("queue: can come back to the queue after leaving it", async () => {
     await withServer(async (server) => {
       const p = await queuePlayer(server);
       send(p.ws, { type: "leave_queue" });
@@ -412,40 +414,40 @@ const tests = [
       await waitForMessage(p.ws, "queue_joined");
       assert(
         server.queueManager.has(p.id),
-        "Le joueur doit être de retour dans la file",
+        "The player must be back in the queue",
       );
     });
   }),
 
-  test("queue: un utilisateur absent de la base est refusé", async () => {
+  test("queue: a user missing from the database is refused", async () => {
     await withServer(async (server) => {
-      // Depuis la verification de session (audit F-07), le jeton d'un compte
-      // absent de la base est refuse des la connexion, avant toute file
+      // Since the session check (audit F-07), the token of an account
+      // missing from the database is refused on connection, before any queue
       const token = server.fastify.jwt.sign({ id: uniqueUserId("ghost") });
       const { ws, firstMsg } = await connectWs(server.port, token);
       server.sockets.push(ws);
       assert(
         firstMsg.type === "error" && firstMsg.message === "Invalid token",
-        `Message inattendu : ${JSON.stringify(firstMsg)}`,
+        `Unexpected message: ${JSON.stringify(firstMsg)}`,
       );
-      assert(server.queueManager.size() === 0, "La file doit rester vide");
+      assert(server.queueManager.size() === 0, "The queue must stay empty");
     });
   }),
 
-  test("queue: la déconnexion retire le joueur de la file", async () => {
+  test("queue: disconnecting removes the player from the queue", async () => {
     await withServer(async (server) => {
       const p = await queuePlayer(server);
       await closeWs(p.ws);
       assert(
         !server.queueManager.has(p.id),
-        "Le joueur déconnecté doit sortir de la file",
+        "The disconnected player must leave the queue",
       );
     });
   }),
 
-  test("queue: refuse un joueur déjà en partie", async () => {
+  test("queue: refuses a player already in a game", async () => {
     await withServer(async (server) => {
-      // Une partie classic contre un bot, via une room
+      // A classic game against a bot, through a room
       const id = uniqueUserId();
       const ws = await connectUser(server, id);
       send(ws, {
@@ -466,14 +468,14 @@ const tests = [
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Already in a game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  // ---------------- Formation des parties ----------------
+  // ---------------- Making games ----------------
 
-  test("match: 4 joueurs de même niveau → une partie à 4", async () => {
+  test("match: 4 players of the same level → a 4-player game", async () => {
     await withServer(async (server) => {
       const { players, found } = await queueAndMatch(
         server,
@@ -481,32 +483,29 @@ const tests = [
       );
 
       const gameIds = new Set(found.map((m) => m.gameId));
-      assert(
-        gameIds.size === 1,
-        "Les 4 joueurs doivent être dans la même partie",
-      );
+      assert(gameIds.size === 1, "The 4 players must be in the same game");
       for (const m of found) {
         assert(
           m.players.length === 4,
-          `match_found doit lister 4 joueurs, en liste ${m.players.length}`,
+          `match_found must list 4 players, lists ${m.players.length}`,
         );
       }
       assert(
         server.queueManager.size() === 0,
-        "La file doit être vide après le match",
+        "The queue must be empty after the match",
       );
       for (const p of players) {
         assert(
           !server.queueManager.has(p.id),
-          `${p.id} doit être sorti de la file`,
+          `${p.id} must have left the queue`,
         );
       }
     });
   }),
 
-  test("match: match_found arrive sur tous les onglets du joueur", async () => {
+  test("match: match_found reaches all the player's tabs", async () => {
     await withServer(async (server) => {
-      // Le premier joueur a un deuxième onglet ouvert, qui n'a rien demandé
+      // The first player has a second tab open, which asked for nothing
       const first = await queuePlayer(server);
       const otherTab = await connectUser(server, first.id);
       const pending = waitForMessage(otherTab, "match_found", 3000);
@@ -517,32 +516,49 @@ const tests = [
       const onOtherTab = await pending;
       assert(
         onOtherTab.gameId === found.gameId,
-        "Le deuxième onglet doit recevoir la même partie",
+        "The second tab must receive the same game",
       );
       for (const p of [first, ...others]) await closeWs(p.ws);
       await closeWs(otherTab);
     });
   }),
 
-  test("match: fermer un onglet laisse le joueur dans la file", async () => {
+  test("match: closing a tab leaves the player in the queue", async () => {
     await withServer(async (server) => {
       const first = await queuePlayer(server);
       const otherTab = await connectUser(server, first.id);
       await closeWs(otherTab);
       assert(
         server.queueManager.has(first.id),
-        "Le joueur doit rester dans la file",
+        "The player must stay in the queue",
       );
 
       const others = [];
       for (let i = 0; i < 3; i++) others.push(await queuePlayer(server));
       const found = await waitForMessage(first.ws, "match_found", 3000);
-      assert(typeof found.gameId === "string", "Le joueur doit être apparié");
+      assert(typeof found.gameId === "string", "The player must be matched");
       for (const p of [first, ...others]) await closeWs(p.ws);
     });
   }),
 
-  test("match: match_found contient les pseudos et les ELO", async () => {
+  test("match: the ranked game holds the players' avatars", async () => {
+    await withServer(async (server) => {
+      const { players, gameId } = await queueAndMatch(
+        server,
+        [1000, 1000, 1000, 1000],
+      );
+      const game = server.gameManager.getGame(gameId)!;
+      for (const p of players) {
+        const inGame = game.players.find((g) => g.userId === p.id)!;
+        assert(
+          inGame.avatarUrl === `/avatars/${p.id}.png`,
+          `avatar of ${p.id}, got ${inGame.avatarUrl}`,
+        );
+      }
+    });
+  }),
+
+  test("match: match_found holds the usernames and the ELOs", async () => {
     await withServer(async (server) => {
       const elos = [1000, 1030, 1060, 970];
       const { players, found } = await queueAndMatch(server, elos);
@@ -551,14 +567,14 @@ const tests = [
         const listed = found[0].players.find(
           (x: any) => x.id === players[i].id,
         );
-        assert(listed !== undefined, `${players[i].id} doit être listé`);
-        assert(listed.username === `user_${players[i].id}`, "Pseudo incorrect");
-        assert(listed.elo === elos[i], `ELO incorrect pour ${players[i].id}`);
+        assert(listed !== undefined, `${players[i].id} must be listed`);
+        assert(listed.username === `user_${players[i].id}`, "Wrong username");
+        assert(listed.elo === elos[i], `Wrong ELO for ${players[i].id}`);
       }
     });
   }),
 
-  test("match: la partie créée est en ranked avec les 4 joueurs", async () => {
+  test("match: the created game is ranked with the 4 players", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -566,26 +582,26 @@ const tests = [
       );
       const game = server.gameManager.getGame(gameId);
 
-      assert(game !== undefined, "La partie doit exister");
+      assert(game !== undefined, "The game must exist");
       assert(
         game!.mode === GameMode.RANKED,
-        `Le mode doit être ranked, est ${game!.mode}`,
+        `The mode must be ranked, is ${game!.mode}`,
       );
-      assert(game!.players.length === 4, "La partie doit avoir 4 joueurs");
+      assert(game!.players.length === 4, "The game must have 4 players");
       for (const p of players) {
         assert(
           game!.players.some((x) => x.userId === p.id),
-          `${p.id} doit être dans la partie`,
+          `${p.id} must be in the game`,
         );
       }
       assert(
         !game!.players.some((x) => x.userId.startsWith("bot_")),
-        "Il ne doit jamais y avoir de bot en ranked",
+        "There must never be a bot in ranked",
       );
     });
   }),
 
-  test("match: 3 joueurs qui viennent d'arriver → pas de partie", async () => {
+  test("match: 3 players who just arrived → no game", async () => {
     await withServer(async (server) => {
       const players: Player[] = [];
       for (const elo of [1000, 1010, 1020])
@@ -594,16 +610,16 @@ const tests = [
       const msgs = await collect(players[0].ws, TICK_MS * 5);
       assert(
         !msgs.some((m) => m.type === "match_found"),
-        "Ils doivent attendre un 4e joueur",
+        "They must wait for a 4th player",
       );
       assert(
         server.queueManager.size() === 3,
-        "Les 3 joueurs doivent rester dans la file",
+        "The 3 players must stay in the queue",
       );
     });
   }),
 
-  test("match: des ELO trop éloignés ne sont pas mis ensemble", async () => {
+  test("match: ELOs too far apart are not put together", async () => {
     await withServer(async (server) => {
       const players: Player[] = [];
       for (const elo of [1000, 1010, 1020, 1500])
@@ -612,21 +628,21 @@ const tests = [
       const msgs = await collect(players[0].ws, TICK_MS * 5);
       assert(
         !msgs.some((m) => m.type === "match_found"),
-        "Le joueur à 1500 ne doit pas compléter la partie",
+        "The player at 1500 must not complete the game",
       );
       assert(
         server.queueManager.size() === 4,
-        "Les 4 joueurs doivent rester dans la file",
+        "The 4 players must stay in the queue",
       );
     });
   }),
 
-  test("match: un joueur sorti de la file avant le tick n'est pas pris", async () => {
+  test("match: a player who left the queue before the tick is not taken", async () => {
     await withServer(async (server) => {
       const players: Player[] = [];
       for (let i = 0; i < 3; i++) players.push(await queuePlayer(server));
 
-      // Le 4e entre puis ressort aussitôt
+      // The 4th one joins then leaves right away
       const quitter = uniqueUserId();
       const ws = await connectUser(server, quitter);
       send(ws, { type: "join_queue" });
@@ -637,12 +653,12 @@ const tests = [
       const msgs = await collect(players[0].ws, TICK_MS * 5);
       assert(
         !msgs.some((m) => m.type === "match_found"),
-        "Il ne reste que 3 joueurs : pas de partie",
+        "Only 3 players are left: no game",
       );
     });
   }),
 
-  test("match: 8 joueurs → deux parties distinctes", async () => {
+  test("match: 8 players → two separate games", async () => {
     await withServer(async (server) => {
       const players: Player[] = [];
       for (let i = 0; i < 8; i++)
@@ -652,23 +668,17 @@ const tests = [
         players.map((p) => waitForMessage(p.ws, "match_found", 3000)),
       );
       const gameIds = new Set(found.map((m) => m.gameId));
-      assert(
-        gameIds.size === 2,
-        `Doit former 2 parties, en a formé ${gameIds.size}`,
-      );
+      assert(gameIds.size === 2, `Must form 2 games, formed ${gameIds.size}`);
 
       for (const gameId of gameIds) {
         const count = found.filter((m) => m.gameId === gameId).length;
-        assert(
-          count === 4,
-          `Chaque partie doit avoir 4 joueurs, en a ${count}`,
-        );
+        assert(count === 4, `Each game must have 4 players, has ${count}`);
       }
-      assert(server.queueManager.size() === 0, "La file doit être vide");
+      assert(server.queueManager.size() === 0, "The queue must be empty");
     });
   }),
 
-  test("match: les joueurs trouvés peuvent rejoindre la partie", async () => {
+  test("match: the matched players can join the game", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -679,32 +689,32 @@ const tests = [
         const state = await waitForMessage(p.ws, "game_updated");
         assert(
           state.state.mode === GameMode.RANKED,
-          "Le state doit être en ranked",
+          "The state must be ranked",
         );
         const me = state.state.players.find((x: any) => x.userId === p.id);
         assert(
           me.hand.every((c: any) => c.id !== ""),
-          "Le joueur doit voir ses cartes",
+          "The player must see their cards",
         );
       }
     });
   }),
 
-  test("match: un joueur trouvé ne peut pas revenir dans la file", async () => {
+  test("match: a matched player cannot come back to the queue", async () => {
     await withServer(async (server) => {
       const { players } = await queueAndMatch(server, [1000, 1000, 1000, 1000]);
       send(players[0].ws, { type: "join_queue" });
       const err = await waitForMessage(players[0].ws, "error");
       assert(
         err.message === "Already in a game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  // ---------------- Partie abandonnée avant de commencer ----------------
+  // ---------------- Game abandoned before it starts ----------------
 
-  test("match: si personne ne rejoint, la partie est annulée sans toucher à l'ELO", async () => {
+  test("match: if nobody joins, the game is cancelled without touching the ELO", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -716,26 +726,23 @@ const tests = [
 
       assert(
         server.gameManager.getGame(gameId) === undefined,
-        "La partie doit être supprimée",
+        "The game must be deleted",
       );
-      assert(
-        server.db.matches.length === 0,
-        "Aucun match ne doit être enregistré",
-      );
+      assert(server.db.matches.length === 0, "No match must be saved");
       players.forEach((p, i) =>
         assert(
           server.db.elo(p.id) === elosBefore[i],
-          `L'ELO de ${p.id} ne doit pas changer`,
+          `The ELO of ${p.id} must not change`,
         ),
       );
 
-      // Ils peuvent relancer une recherche
+      // They can search again
       send(players[0].ws, { type: "join_queue" });
       await waitForMessage(players[0].ws, "queue_joined");
     });
   }),
 
-  test("match: si au moins un joueur rejoint, la partie n'est pas annulée", async () => {
+  test("match: if at least one player joins, the game is not cancelled", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -747,14 +754,14 @@ const tests = [
       await sleep(JOIN_TIMEOUT_MS + 300);
       assert(
         server.gameManager.getGame(gameId) !== undefined,
-        "La partie doit continuer",
+        "The game must go on",
       );
     });
   }),
 
-  // ---------------- La ranked passe uniquement par la file ----------------
+  // ---------------- Ranked only goes through the queue ----------------
 
-  test("ranked: créer une room ranked par WebSocket est refusé", async () => {
+  test("ranked: creating a ranked room over WebSocket is refused", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId());
       send(ws, {
@@ -766,14 +773,14 @@ const tests = [
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Ranked games are only available through matchmaking",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  // ---------------- Fin de partie et ELO ----------------
+  // ---------------- Game end and ELO ----------------
 
-  test("elo: partie ranked complète → elo_updated reçu par tous", async () => {
+  test("elo: full ranked game → elo_updated received by everyone", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -790,13 +797,13 @@ const tests = [
       for (const msg of received) {
         assert(
           msg.changes.length === 4,
-          `elo_updated doit contenir 4 joueurs, en a ${msg.changes.length}`,
+          `elo_updated must hold 4 players, has ${msg.changes.length}`,
         );
       }
     });
   }),
 
-  test("elo: les nouveaux ELO sont enregistrés en base", async () => {
+  test("elo: the new ELOs are saved in the database", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -811,14 +818,14 @@ const tests = [
       for (const c of msg.changes) {
         assert(
           server.db.elo(c.userId) === c.newElo,
-          `En base, ${c.userId} a ${server.db.elo(c.userId)} au lieu de ${c.newElo}`,
+          `In the database, ${c.userId} has ${server.db.elo(c.userId)} instead of ${c.newElo}`,
         );
-        assert(c.oldElo === 1000, `oldElo doit être 1000 pour ${c.userId}`);
+        assert(c.oldElo === 1000, `oldElo must be 1000 for ${c.userId}`);
       }
     });
   }),
 
-  test("elo: le 1er gagne, le dernier perd, et les points s'équilibrent", async () => {
+  test("elo: the 1st gains, the last loses, and the points balance out", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -833,8 +840,8 @@ const tests = [
       const match = server.db.matches[0];
       const first = msg.changes.find((c: any) => c.userId === match.ranking[0]);
       const last = msg.changes.find((c: any) => c.userId === match.ranking[3]);
-      assert(first.newElo > first.oldElo, "Le 1er doit gagner des points");
-      assert(last.newElo < last.oldElo, "Le dernier doit perdre des points");
+      assert(first.newElo > first.oldElo, "The 1st must gain points");
+      assert(last.newElo < last.oldElo, "The last must lose points");
 
       const sum = msg.changes.reduce(
         (s: number, c: any) => s + (c.newElo - c.oldElo),
@@ -842,12 +849,48 @@ const tests = [
       );
       assert(
         Math.abs(sum) <= 2,
-        `Les gains et les pertes doivent s'équilibrer (somme ${sum})`,
+        `Gains and losses must balance out (sum ${sum})`,
       );
     });
   }),
 
-  test("elo: le match ranked est enregistré avec le bon gagnant", async () => {
+  test("history: the ranked match keeps the usernames and the ELO changes", async () => {
+    await withServer(async (server) => {
+      const { players, gameId } = await queueAndMatch(
+        server,
+        // Close enough to be put together right away (+-100)
+        [1000, 1020, 1040, 1060],
+      );
+      await joinAll(players, gameId);
+      const ended = waitForMessage(players[0].ws, "game_ended", 30000, false);
+      await playToEnd(server, players, gameId);
+      await ended;
+      await sleep(100);
+
+      const match = server.db.matches[0];
+      assert(
+        match.playerNames.length === 4 &&
+          match.players.every(
+            (id: string, i: number) => match.playerNames[i] === `user_${id}`,
+          ),
+        `usernames in player order, got ${JSON.stringify(match.playerNames)}`,
+      );
+      assert(match.eloChanges.length === 4, "one change per player");
+      for (const change of match.eloChanges) {
+        const now = server.db.users.get(change.userId)!.elo;
+        assert(
+          change.newElo === now,
+          `newElo (${change.newElo}) = saved ELO (${now})`,
+        );
+      }
+      const first = match.eloChanges.find(
+        (c: any) => c.userId === match.ranking[0],
+      );
+      assert(first.newElo > first.oldElo, "the 1st gains points");
+    });
+  }),
+
+  test("elo: the ranked match is saved with the right winner", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -860,25 +903,25 @@ const tests = [
       const endMsg = await ended;
       await sleep(100);
 
-      assert(server.db.matches.length === 1, "Un match doit être enregistré");
+      assert(server.db.matches.length === 1, "A match must be saved");
       const match = server.db.matches[0];
-      assert(match.mode === GameMode.RANKED, "Le match doit être en ranked");
+      assert(match.mode === GameMode.RANKED, "The match must be ranked");
       assert(
         match.ranking.length === 4,
-        `Le classement doit avoir 4 joueurs, en a ${match.ranking.length}`,
+        `The ranking must have 4 players, has ${match.ranking.length}`,
       );
       assert(
         match.winnerId === match.ranking[0],
-        `Le gagnant enregistré (${match.winnerId}) doit être le 1er du classement (${match.ranking[0]})`,
+        `The saved winner (${match.winnerId}) must be the 1st of the ranking (${match.ranking[0]})`,
       );
       assert(
         endMsg.winnerId === match.ranking[0],
-        `game_ended doit annoncer le 1er du classement, annonce ${endMsg.winnerId}`,
+        `game_ended must announce the 1st of the ranking, announces ${endMsg.winnerId}`,
       );
     });
   }),
 
-  test("elo: la partie est supprimée après la fin", async () => {
+  test("elo: the game is deleted after the end", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -893,14 +936,14 @@ const tests = [
 
       assert(
         server.gameManager.getGame(gameId) === undefined,
-        "La partie doit être supprimée",
+        "The game must be deleted",
       );
       send(players[0].ws, { type: "join_queue" });
       await waitForMessage(players[0].ws, "queue_joined");
     });
   }),
 
-  test("elo: abandon → celui qui reste gagne, ceux qui partent perdent", async () => {
+  test("elo: forfeit → the one who stays wins, the ones who leave lose", async () => {
     await withServer(async (server) => {
       const { players, gameId } = await queueAndMatch(
         server,
@@ -916,19 +959,16 @@ const tests = [
       const stayerChange = msg.changes.find((c: any) => c.userId === stayer.id);
       assert(
         stayerChange.newElo > stayerChange.oldElo,
-        `Celui qui reste doit gagner des points (${stayerChange.oldElo} → ${stayerChange.newElo})`,
+        `The one who stays must gain points (${stayerChange.oldElo} → ${stayerChange.newElo})`,
       );
       for (const p of leavers) {
         const c = msg.changes.find((x: any) => x.userId === p.id);
-        assert(
-          c.newElo < c.oldElo,
-          `${p.id} est parti et doit perdre des points`,
-        );
+        assert(c.newElo < c.oldElo, `${p.id} left and must lose points`);
       }
     });
   }),
 
-  test("elo: une partie classic ne change pas l'ELO", async () => {
+  test("elo: a classic game does not change the ELO", async () => {
     await withServer(async (server) => {
       const idA = uniqueUserId();
       const idB = uniqueUserId();
@@ -957,28 +997,28 @@ const tests = [
       send(wsB, { type: "join_game", gameId });
       await waitForMessage(wsB, "game_updated");
 
-      // A abandonne : la partie se termine au bout du délai de grâce
+      // A forfeits: the game ends after the grace delay
       const msgsB = collect(wsB, GRACE_MS + 800);
       await closeWs(wsA);
       const received = await msgsB;
 
       assert(
         received.some((m) => m.type === "game_ended"),
-        "La partie doit se terminer",
+        "The game must end",
       );
       assert(
         !received.some((m) => m.type === "elo_updated"),
-        "Pas d'elo_updated en classic",
+        "No elo_updated in classic",
       );
       assert(
         server.db.elo(idA) === 1200 && server.db.elo(idB) === 1200,
-        "Les ELO ne doivent pas changer",
+        "The ELOs must not change",
       );
 
       const match = server.db.matches[0];
       assert(
         match.winnerId === idB,
-        `B doit être enregistré comme gagnant, gagnant = ${match.winnerId}`,
+        `B must be saved as the winner, winner = ${match.winnerId}`,
       );
     });
   }),
@@ -988,14 +1028,14 @@ const tests = [
 // RUNNER
 // ============================================================
 
-// Filet de sécurité : une promesse rejetée et non écoutée ne doit pas tuer le process
+// Safety net: a rejected promise that nobody listens to must not kill the process
 process.on("unhandledRejection", (reason) => {
   const msg = reason instanceof Error ? reason.message : String(reason);
-  console.log(`  ⚠️  promesse rejetée non gérée : ${msg}`);
+  console.log(`  ⚠️  unhandled rejected promise: ${msg}`);
 });
 
 async function run() {
-  // Import dynamique : les variables d'env doivent être posées avant le chargement
+  // Dynamic import: the env variables must be set before loading
   gameGateway = (await import("../src/gateway/game.gateway.js")).default;
 
   for (const t of tests) {

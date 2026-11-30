@@ -12,7 +12,7 @@ import { QueueManager } from "../src/managers/queue.manager.js";
 process.env.BOT_MIN_DELAY_MS = "500";
 process.env.BOT_EXTRA_DELAY_MS = "1000";
 
-// Délais courts pour les tests : doivent être posés AVANT de charger le gateway
+// Short delays for the tests: must be set BEFORE loading the gateway
 const HEARTBEAT_MS = 300;
 const GRACE_MS = 500;
 const SLOW_DB_MS = 300;
@@ -44,9 +44,9 @@ function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// Un rejet oublié ne doit pas faire tomber toute la suite
+// A forgotten rejection must not bring down the whole suite
 process.on("unhandledRejection", (e) => {
-  console.log("⚠️  rejet non géré :", e);
+  console.log("⚠️  unhandled rejection:", e);
 });
 
 // ============================================================
@@ -65,14 +65,15 @@ async function buildServer() {
   fastify.decorate("prisma", {
     match: { create: async () => ({}) },
     user: {
-      // "revoked_..." : session revoquee (tokenVersion 1, les tokens de test
-      // sont en version 0). "slow_..." : la base met 300 ms a repondre, pour
-      // tester ce qui arrive pendant la verification de session.
+      // "revoked_...": revoked session (tokenVersion 1, the test tokens
+      // are version 0). "slow_...": the database takes 300 ms to answer, to
+      // test what happens during the session check.
       findUnique: async ({ where }: any) => {
         if (where.id.startsWith("slow")) await sleep(SLOW_DB_MS);
         return {
           id: where.id,
           username: `user_${where.id}`,
+          avatarUrl: `/avatars/${where.id}.png`,
           elo: 1000,
           tokenVersion: where.id.startsWith("revoked") ? 1 : 0,
         };
@@ -101,14 +102,14 @@ async function buildServer() {
 
 type Server = Awaited<ReturnType<typeof buildServer>>;
 
-// Client qui garde tous les messages reçus depuis l'ouverture
+// Client that keeps all the messages received since it opened
 type Client = {
   ws: WebSocket;
   messages: any[];
   closeCode: number | null;
 };
 
-// dead = true : le client ne répond plus aux pings (onglet figé, wifi coupé)
+// dead = true: the client no longer answers pings (frozen tab, wifi cut)
 function openClient(
   server: Server,
   userId: string,
@@ -123,7 +124,7 @@ function openClient(
     headers: { Cookie: `access_token=${token}` },
     autoPong: !opts.dead,
   } as any);
-  // Filet pour les vieilles versions de ws qui ignorent autoPong
+  // Fallback for old ws versions that ignore autoPong
   if (opts.dead) (ws as any).pong = () => {};
 
   const client: Client = { ws, messages: [], closeCode: null };
@@ -134,7 +135,7 @@ function openClient(
   return client;
 }
 
-// Attend un message qui vérifie le prédicat (déjà reçu ou à venir)
+// Waits for a message that matches the predicate (already received or upcoming)
 async function waitFor(
   client: Client,
   pred: (m: any) => boolean,
@@ -148,7 +149,7 @@ async function waitFor(
     await sleep(20);
   }
   throw new Error(
-    `Timeout en attendant ${label}, reçu : ${JSON.stringify(client.messages)}`,
+    `Timeout waiting for ${label}, received: ${JSON.stringify(client.messages)}`,
   );
 }
 
@@ -161,7 +162,7 @@ async function waitClosed(client: Client, timeoutMs = 3000) {
   while (client.closeCode === null && Date.now() - start < timeoutMs) {
     await sleep(20);
   }
-  assert(client.closeCode !== null, "Le socket devait être fermé");
+  assert(client.closeCode !== null, "The socket should have been closed");
 }
 
 async function connect(server: Server, userId: string, opts = {}) {
@@ -186,7 +187,7 @@ async function withServer(fn: (server: Server) => Promise<void>) {
   }
 }
 
-// Partie humain contre bot, déjà rejointe
+// Human vs bot game, already joined
 async function startGameWithBot(client: Client): Promise<string> {
   send(client.ws, {
     type: "create_room",
@@ -202,7 +203,7 @@ async function startGameWithBot(client: Client): Promise<string> {
   await waitFor(
     client,
     (m) => m.type === "room_updated" && client.messages.indexOf(m) >= before,
-    "room_updated après add_bot",
+    "room_updated after add_bot",
   );
 
   send(client.ws, { type: "start_game", roomCode });
@@ -213,7 +214,7 @@ async function startGameWithBot(client: Client): Promise<string> {
   return started.gameId;
 }
 
-// Cree une room et renvoie son code
+// Creates a room and returns its code
 async function createRoom(client: Client, name = "Room", maxPlayers = 3) {
   const before = client.messages.length;
   send(client.ws, {
@@ -241,20 +242,17 @@ const inRoom = (server: Server, code: string, userId: string) =>
 // ============================================================
 
 const tests = [
-  // ---------------- Connexion de base ----------------
+  // ---------------- Basic connection ----------------
 
-  test("ws: première connexion → connected", async () => {
+  test("ws: first connection → connected", async () => {
     await withServer(async (server) => {
       const a = await connect(server, uniqueUserId());
-      assert(
-        a.ws.readyState === WebSocket.OPEN,
-        "Le socket doit rester ouvert",
-      );
+      assert(a.ws.readyState === WebSocket.OPEN, "The socket must stay open");
       a.ws.close();
     });
   }),
 
-  test("ws: sans cookie → Unauthorized et fermeture", async () => {
+  test("ws: no cookie → Unauthorized and close", async () => {
     await withServer(async (server) => {
       const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
       const client: Client = { ws, messages: [], closeCode: null };
@@ -266,21 +264,21 @@ const tests = [
     });
   }),
 
-  test("ws: token invalide → Invalid token et fermeture", async () => {
+  test("ws: invalid token → Invalid token and close", async () => {
     await withServer(async (server) => {
-      const c = openClient(server, "x", { token: "nimportequoi" });
+      const c = openClient(server, "x", { token: "whatever" });
       await waitFor(c, isError("Invalid token"), "Invalid token");
       await waitClosed(c);
       assert(
         !c.messages.some(isType("connected")),
-        "Ne doit jamais recevoir connected",
+        "Must never receive connected",
       );
     });
   }),
 
-  // ---------------- Plusieurs onglets ----------------
+  // ---------------- Several tabs ----------------
 
-  test("ws: deuxième onglet alors que le premier est vivant → accepté", async () => {
+  test("ws: second tab while the first one is alive → accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -288,22 +286,19 @@ const tests = [
       await sleep(100);
       assert(
         a.ws.readyState === WebSocket.OPEN,
-        "Le premier doit rester ouvert",
+        "The first one must stay open",
       );
-      assert(
-        b.ws.readyState === WebSocket.OPEN,
-        "Le deuxième doit être ouvert",
-      );
+      assert(b.ws.readyState === WebSocket.OPEN, "The second one must be open");
       assert(
         !a.messages.some(isType("error")) && !b.messages.some(isType("error")),
-        "Aucune erreur sur les deux onglets",
+        "No error on either tab",
       );
       a.ws.close();
       b.ws.close();
     });
   }),
 
-  test("ws: trois onglets → chacun peut agir", async () => {
+  test("ws: three tabs → each one can act", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const tabs = [
@@ -316,15 +311,15 @@ const tests = [
           type: "create_room",
           mode: GameMode.CLASSIC,
           maxPlayers: 2,
-          name: `Onglet ${i}`,
+          name: `Tab ${i}`,
         });
-        await waitFor(tab, isType("room_updated"), `room_updated onglet ${i}`);
+        await waitFor(tab, isType("room_updated"), `room_updated tab ${i}`);
       }
       for (const tab of tabs) tab.ws.close();
     });
   }),
 
-  test("ws: fermer un onglet ne retire pas le joueur de la file", async () => {
+  test("ws: closing a tab does not remove the player from the queue", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -335,22 +330,19 @@ const tests = [
       b.ws.close();
       await waitClosed(b);
       await sleep(100);
-      assert(
-        server.queueManager.has(userId),
-        "A doit toujours être dans la file",
-      );
+      assert(server.queueManager.has(userId), "A must still be in the queue");
 
       a.ws.close();
       await waitClosed(a);
       await sleep(100);
       assert(
         !server.queueManager.has(userId),
-        "Le dernier onglet fermé : le joueur quitte la file",
+        "Last tab closed: the player leaves the queue",
       );
     });
   }),
 
-  test("ws: deux onglets dans la même partie → les deux reçoivent l'état", async () => {
+  test("ws: two tabs in the same game → both receive the state", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -358,9 +350,9 @@ const tests = [
 
       const b = await connect(server, userId);
       send(b.ws, { type: "join_game", gameId });
-      await waitFor(b, isType("game_updated"), "game_updated sur B");
+      await waitFor(b, isType("game_updated"), "game_updated on B");
 
-      // Le bot ou le timer finit par jouer : les deux onglets le voient
+      // The bot or the timer ends up playing: both tabs see it
       const beforeA = a.messages.length;
       const beforeB = b.messages.length;
       const game = server.gameManager.getGame(gameId)!;
@@ -368,41 +360,38 @@ const tests = [
       if (me.isCurrentTurn) send(a.ws, { type: "draw_card", gameId });
       const fresh = (c: Client, before: number) => (m: any) =>
         m.type === "game_updated" && c.messages.indexOf(m) >= before;
-      await waitFor(a, fresh(a, beforeA), "nouvel état sur A", 8000);
-      await waitFor(b, fresh(b, beforeB), "nouvel état sur B", 8000);
+      await waitFor(a, fresh(a, beforeA), "new state on A", 8000);
+      await waitFor(b, fresh(b, beforeB), "new state on B", 8000);
       a.ws.close();
       b.ws.close();
     });
   }),
 
-  test("ws: fermer un onglet en pleine partie → l'autre garde la place", async () => {
+  test("ws: closing a tab mid-game → the other one keeps the seat", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
       const gameId = await startGameWithBot(a);
       const b = await connect(server, userId);
       send(b.ws, { type: "join_game", gameId });
-      await waitFor(b, isType("game_updated"), "game_updated sur B");
+      await waitFor(b, isType("game_updated"), "game_updated on B");
 
       a.ws.close();
       await sleep(GRACE_MS + 300);
       const game = server.gameManager.getGame(gameId);
-      assert(
-        game?.status === GameStatus.IN_PROGRESS,
-        "La partie doit continuer",
-      );
+      assert(game?.status === GameStatus.IN_PROGRESS, "The game must go on");
       const me = game!.players.find((p) => p.userId === userId)!;
-      assert(!me.disconnected, "Le joueur ne doit pas être marqué déconnecté");
+      assert(!me.disconnected, "The player must not be marked disconnected");
       b.ws.close();
     });
   }),
 
-  test("ws: deux joueurs différents → tous les deux acceptés", async () => {
+  test("ws: two different players → both accepted", async () => {
     await withServer(async (server) => {
       const a = await connect(server, uniqueUserId());
       const b = await connect(server, uniqueUserId());
-      assert(a.ws.readyState === WebSocket.OPEN, "A ouvert");
-      assert(b.ws.readyState === WebSocket.OPEN, "B ouvert");
+      assert(a.ws.readyState === WebSocket.OPEN, "A open");
+      assert(b.ws.readyState === WebSocket.OPEN, "B open");
       a.ws.close();
       b.ws.close();
     });
@@ -410,21 +399,21 @@ const tests = [
 
   // ---------------- Refresh ----------------
 
-  test("ws: refresh (close puis reconnexion immédiate) → accepté", async () => {
+  test("ws: refresh (close then immediate reconnection) → accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
-      a.ws.close(); // pas d'attente : le serveur n'a peut-être pas encore traité le close
+      a.ws.close(); // no wait: the server may not have handled the close yet
       const b = await connect(server, userId);
       assert(
         !b.messages.some(isType("error")),
-        "Le refresh ne doit pas être refusé",
+        "The refresh must not be refused",
       );
       b.ws.close();
     });
   }),
 
-  test("ws: dix refresh d'affilée → tous acceptés", async () => {
+  test("ws: ten refreshes in a row → all accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       let current = await connect(server, userId);
@@ -434,26 +423,26 @@ const tests = [
       }
       assert(
         current.ws.readyState === WebSocket.OPEN,
-        "Le dernier doit être ouvert",
+        "The last one must be open",
       );
       current.ws.close();
     });
   }),
 
-  test("ws: dix chargements sans fermer les anciens → tous acceptés", async () => {
+  test("ws: ten loads without closing the old ones → all accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const tabs: Client[] = [];
       for (let i = 0; i < 10; i++) tabs.push(await connect(server, userId));
       assert(
         tabs.every((t) => t.ws.readyState === WebSocket.OPEN),
-        "Tous doivent être ouverts",
+        "All must be open",
       );
       for (const t of tabs) t.ws.close();
     });
   }),
 
-  test("ws: socket mort (ne répond plus au ping) → coupé par le heartbeat", async () => {
+  test("ws: dead socket (no longer answers pings) → cut by the heartbeat", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const dead = await connect(server, userId, { dead: true });
@@ -462,30 +451,27 @@ const tests = [
       const b = await connect(server, userId);
       assert(
         Date.now() - start < HEARTBEAT_MS,
-        "Le nouveau est accepté sans attendre",
+        "The new one is accepted without waiting",
       );
       await waitClosed(dead);
-      assert(
-        b.ws.readyState === WebSocket.OPEN,
-        "Le nouveau doit rester ouvert",
-      );
+      assert(b.ws.readyState === WebSocket.OPEN, "The new one must stay open");
       b.ws.close();
     });
   }),
 
-  test("ws: un socket qui répond aux pings reste ouvert", async () => {
+  test("ws: a socket that answers pings stays open", async () => {
     await withServer(async (server) => {
       const a = await connect(server, uniqueUserId());
       await sleep(HEARTBEAT_MS * 4);
       assert(
         a.ws.readyState === WebSocket.OPEN,
-        "Le socket vivant doit rester ouvert",
+        "The live socket must stay open",
       );
       a.ws.close();
     });
   }),
 
-  test("ws: le close tardif de l'ancien socket ne retire pas le nouveau de la file", async () => {
+  test("ws: the late close of the old socket does not remove the new one from the queue", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const dead = await connect(server, userId, { dead: true });
@@ -496,48 +482,48 @@ const tests = [
       await waitClosed(dead);
       await sleep(100);
 
-      assert(server.queueManager.has(userId), "B doit rester dans la file");
+      assert(server.queueManager.has(userId), "B must stay in the queue");
       b.ws.close();
     });
   }),
 
-  test("ws: un client qui se ferme tout de suite → le suivant est accepté", async () => {
+  test("ws: a client that closes right away → the next one is accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const b = openClient(server, userId, { onOpen: (ws) => ws.close() });
       await waitClosed(b);
 
       const c = await connect(server, userId);
-      assert(c.ws.readyState === WebSocket.OPEN, "C doit être accepté");
+      assert(c.ws.readyState === WebSocket.OPEN, "C must be accepted");
       c.ws.close();
     });
   }),
 
   // ---------------- Session ----------------
 
-  test("ws: session révoquée → Invalid token, jamais connected", async () => {
+  test("ws: revoked session → Invalid token, never connected", async () => {
     await withServer(async (server) => {
       const c = openClient(server, uniqueUserId("revoked"));
       await waitFor(c, isError("Invalid token"), "Invalid token");
       await waitClosed(c);
       assert(
         !c.messages.some(isType("connected")),
-        "Ne doit jamais recevoir connected",
+        "Must never receive connected",
       );
     });
   }),
 
-  test("ws: session à jour (v = tokenVersion) → acceptée", async () => {
+  test("ws: up-to-date session (v = tokenVersion) → accepted", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId("revoked");
       const token = server.fastify.jwt.sign({ id: userId, v: 1 });
       const c = await connect(server, userId, { token });
-      assert(c.ws.readyState === WebSocket.OPEN, "Doit être ouvert");
+      assert(c.ws.readyState === WebSocket.OPEN, "Must be open");
       c.ws.close();
     });
   }),
 
-  test("ws: messages envoyés pendant la vérification de session → traités dans l'ordre", async () => {
+  test("ws: messages sent during the session check → handled in order", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId("slow");
       const b = openClient(server, userId, {
@@ -550,17 +536,17 @@ const tests = [
       const connected = b.messages.findIndex(isType("connected"));
       const joined = b.messages.findIndex(isType("queue_joined"));
       const left = b.messages.findIndex(isType("queue_left"));
-      assert(connected !== -1 && connected < joined, "connected d'abord");
-      assert(joined < left, "queue_joined avant queue_left");
-      assert(!b.messages.some(isType("error")), "Aucune erreur");
+      assert(connected !== -1 && connected < joined, "connected first");
+      assert(joined < left, "queue_joined before queue_left");
+      assert(!b.messages.some(isType("error")), "No error");
       b.ws.close();
     });
   }),
 
-  test("ws: onglet fermé pendant la vérification → ne garde pas le joueur dans la file", async () => {
+  test("ws: tab closed during the check → does not keep the player in the queue", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId("slow");
-      // A se ferme avant la fin de la vérification de session
+      // A closes before the session check is done
       const a = openClient(server, userId, { onOpen: (ws) => ws.close() });
       await waitClosed(a);
       await sleep(SLOW_DB_MS + 100);
@@ -571,40 +557,43 @@ const tests = [
       b.ws.close();
       await waitClosed(b);
       await sleep(100);
-      // Si A etait reste dans les sockets du joueur, B ne serait pas le dernier
+      // If A had stayed in the player's sockets, B would not be the last one
       assert(
         !server.queueManager.has(userId),
-        "Le joueur doit avoir quitté la file",
+        "The player must have left the queue",
       );
     });
   }),
 
   // ---------------- Anti-flood ----------------
 
-  test("ws: flood de 300 messages → l'excédent est refusé, le socket reste utilisable", async () => {
+  test("ws: flood of 300 messages → the excess is refused, the socket stays usable", async () => {
     await withServer(async (server) => {
       const c = await connect(server, uniqueUserId());
       for (let i = 0; i < 300; i++) send(c.ws, { type: "leave_queue" });
       await sleep(500);
       const limited = c.messages.filter(isError("Too many messages")).length;
-      assert(limited >= 50, `Au moins 50 refus attendus, ${limited} reçus`);
-      assert(limited <= 120, `La rafale de 200 doit passer, ${limited} refus`);
-      assert(c.ws.readyState === WebSocket.OPEN, "Le socket reste ouvert");
+      assert(
+        limited >= 50,
+        `At least 50 refusals expected, ${limited} received`,
+      );
+      assert(limited <= 120, `The burst of 200 must pass, ${limited} refused`);
+      assert(c.ws.readyState === WebSocket.OPEN, "The socket stays open");
 
-      // Une seconde plus tard, le seau s'est rempli : une vraie action passe
+      // One second later, the bucket has refilled: a real action passes
       await sleep(1000);
       send(c.ws, {
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 2,
-        name: "Après le flood",
+        name: "After the flood",
       });
-      await waitFor(c, isType("room_updated"), "room_updated après le flood");
+      await waitFor(c, isType("room_updated"), "room_updated after the flood");
       c.ws.close();
     });
   }),
 
-  test("ws: la limite est par socket → un autre onglet n'est pas bloqué", async () => {
+  test("ws: the limit is per socket → another tab is not blocked", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -615,28 +604,28 @@ const tests = [
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 2,
-        name: "Onglet calme",
+        name: "Calm tab",
       });
-      await waitFor(b, isType("room_updated"), "room_updated sur B");
+      await waitFor(b, isType("room_updated"), "room_updated on B");
       assert(
         !b.messages.some(isError("Too many messages")),
-        "B ne doit pas être limité",
+        "B must not be limited",
       );
       a.ws.close();
       b.ws.close();
     });
   }),
 
-  // ---------------- Rooms et onglets ----------------
+  // ---------------- Rooms and tabs ----------------
 
-  test("ws: leave_room depuis un onglet → tous les onglets quittent la room", async () => {
+  test("ws: leave_room from one tab → all the tabs leave the room", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 3,
-        name: "Onglets",
+        name: "Tabs",
       });
       const roomCode = (
         await waitFor(host, isType("room_updated"), "room_updated")
@@ -646,37 +635,37 @@ const tests = [
       const a = await connect(server, userId);
       const b = await connect(server, userId);
       send(a.ws, { type: "join_room", roomCode });
-      await waitFor(a, isType("room_updated"), "room_updated sur A");
+      await waitFor(a, isType("room_updated"), "room_updated on A");
       send(b.ws, { type: "join_room", roomCode });
-      await waitFor(b, isType("room_updated"), "room_updated sur B");
+      await waitFor(b, isType("room_updated"), "room_updated on B");
 
       send(a.ws, { type: "leave_room", roomCode });
       await sleep(200);
       const room = server.roomManager.getRoom(roomCode)!;
       assert(
         !JSON.stringify(room).includes(userId),
-        "Le joueur ne doit plus être dans la room",
+        "The player must no longer be in the room",
       );
 
-      // B ne suit plus la room : il ne reçoit pas ses mises à jour suivantes
+      // B no longer follows the room: it does not get its next updates
       const before = b.messages.length;
       const other = await connect(server, uniqueUserId());
       send(other.ws, { type: "join_room", roomCode });
       await waitFor(
         host,
         (m) => m.type === "room_updated" && m.room.players.length === 2,
-        "room_updated avec other",
+        "room_updated with other",
       );
       await sleep(200);
       assert(
         !b.messages.slice(before).some(isType("room_updated")),
-        "B ne doit plus recevoir les mises à jour de la room",
+        "B must no longer receive the room updates",
       );
       for (const c of [host, a, b, other]) c.ws.close();
     });
   }),
 
-  test("ws: fermer un des deux onglets d'une room → le joueur y reste", async () => {
+  test("ws: closing one of the two tabs of a room → the player stays in it", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
@@ -693,41 +682,41 @@ const tests = [
       const a = await connect(server, userId);
       const b = await connect(server, userId);
       send(a.ws, { type: "join_room", roomCode });
-      await waitFor(a, isType("room_updated"), "room_updated sur A");
+      await waitFor(a, isType("room_updated"), "room_updated on A");
       send(b.ws, { type: "join_room", roomCode });
-      await waitFor(b, isType("room_updated"), "room_updated sur B");
+      await waitFor(b, isType("room_updated"), "room_updated on B");
 
       a.ws.close();
       await waitClosed(a);
       await sleep(200);
       assert(
         JSON.stringify(server.roomManager.getRoom(roomCode)).includes(userId),
-        "Le joueur doit rester dans la room",
+        "The player must stay in the room",
       );
       b.ws.close();
       await waitClosed(b);
       await sleep(200);
       assert(
         !JSON.stringify(server.roomManager.getRoom(roomCode)).includes(userId),
-        "Dernier onglet fermé : le joueur quitte la room",
+        "Last tab closed: the player leaves the room",
       );
       host.ws.close();
     });
   }),
 
-  // ---------------- Une chose a la fois ----------------
+  // ---------------- One thing at a time ----------------
 
-  test("lobby: créer une 2e room quitte la 1re", async () => {
+  test("lobby: creating a 2nd room leaves the 1st one", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
-      const first = await createRoom(a, "Première");
-      const second = await createRoom(a, "Deuxième");
-      assert(!inRoom(server, first, userId), "Plus dans la 1re room");
-      assert(inRoom(server, second, userId), "Dans la 2e room");
+      const first = await createRoom(a, "First");
+      const second = await createRoom(a, "Second");
+      assert(!inRoom(server, first, userId), "No longer in the 1st room");
+      assert(inRoom(server, second, userId), "In the 2nd room");
       assert(
         !server.roomManager.getRoom(first),
-        "La 1re room, vide, est supprimée",
+        "The 1st room, empty, is deleted",
       );
       await waitFor(
         a,
@@ -738,7 +727,7 @@ const tests = [
     });
   }),
 
-  test("lobby: rejoindre une autre room quitte la sienne, les autres le voient", async () => {
+  test("lobby: joining another room leaves your own, the others see it", async () => {
     await withServer(async (server) => {
       const host1 = await connect(server, uniqueUserId());
       const host2 = await connect(server, uniqueUserId());
@@ -750,27 +739,27 @@ const tests = [
       await waitFor(
         host1,
         (m) => m.type === "room_updated" && m.room.players.length === 2,
-        "P dans room 1",
+        "P in room 1",
       );
 
       send(p.ws, { type: "join_room", roomCode: room2 });
       await waitFor(
         host2,
         (m) => m.type === "room_updated" && m.room.players.length === 2,
-        "P dans room 2",
+        "P in room 2",
       );
       await waitFor(
         host1,
         (m) => m.type === "room_updated" && m.room.players.length === 1,
-        "room 1 mise à jour sans P",
+        "room 1 updated without P",
       );
-      assert(!inRoom(server, room1, userId), "Plus dans la room 1");
-      assert(inRoom(server, room2, userId), "Dans la room 2");
+      assert(!inRoom(server, room1, userId), "No longer in room 1");
+      assert(inRoom(server, room2, userId), "In room 2");
       for (const c of [host1, host2, p]) c.ws.close();
     });
   }),
 
-  test("lobby: mauvais mot de passe ou room disparue → garde sa room", async () => {
+  test("lobby: wrong password or room gone → keeps their room", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       const code = server.roomManager.createRoom(
@@ -778,15 +767,15 @@ const tests = [
         "someone",
         GameMode.CLASSIC,
         3,
-        "Privée",
+        "Private",
         "secret",
       );
       void host;
       const userId = uniqueUserId();
       const p = await connect(server, userId);
-      const mine = await createRoom(p, "La mienne");
+      const mine = await createRoom(p, "Mine");
 
-      send(p.ws, { type: "join_room", roomCode: code, password: "faux" });
+      send(p.ws, { type: "join_room", roomCode: code, password: "wrong" });
       await waitFor(
         p,
         isError("Password is incorrect"),
@@ -795,17 +784,17 @@ const tests = [
       send(p.ws, { type: "join_room", roomCode: "ZZZZZZ" });
       await waitFor(p, isError("Room not found"), "Room not found");
       await sleep(100);
-      assert(inRoom(server, mine, userId), "Doit rester dans sa room");
-      assert(!p.messages.some(isType("room_left")), "Aucun room_left");
+      assert(inRoom(server, mine, userId), "Must stay in their room");
+      assert(!p.messages.some(isType("room_left")), "No room_left");
       host.ws.close();
       p.ws.close();
     });
   }),
 
-  test("lobby: créer ou rejoindre une room en jouant → Already in a game", async () => {
+  test("lobby: creating or joining a room while playing → Already in a game", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
-      const other = await createRoom(host, "Autre");
+      const other = await createRoom(host, "Other");
       const userId = uniqueUserId();
       const p = await connect(server, userId);
       await startGameWithBot(p);
@@ -815,26 +804,26 @@ const tests = [
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 2,
-        name: "Pendant",
+        name: "During",
       });
-      await waitFor(p, isError("Already in a game"), "create refusé");
+      await waitFor(p, isError("Already in a game"), "create refused");
       send(p.ws, { type: "join_room", roomCode: other });
       await sleep(100);
       assert(
         p.messages.filter(isError("Already in a game")).length === 2,
-        "join refusé aussi",
+        "join refused too",
       );
       assert(
         server.roomManager.listRooms().length === roomsBefore,
-        "Aucune room créée",
+        "No room created",
       );
-      assert(!inRoom(server, other, userId), "Pas entré dans l'autre room");
+      assert(!inRoom(server, other, userId), "Did not enter the other room");
       host.ws.close();
       p.ws.close();
     });
   }),
 
-  test("lobby: un 2e onglet ne peut pas lancer une 2e partie", async () => {
+  test("lobby: a 2nd tab cannot start a 2nd game", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -844,39 +833,36 @@ const tests = [
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 2,
-        name: "Onglet B",
+        name: "Tab B",
       });
       await waitFor(
         b,
         isError("Already in a game"),
-        "refusé dans l'autre onglet",
+        "refused in the other tab",
       );
       a.ws.close();
       b.ws.close();
     });
   }),
 
-  test("lobby: start_game refusé si un joueur de la room joue déjà", async () => {
+  test("lobby: start_game refused if a player of the room is already playing", async () => {
     await withServer(async (server) => {
       const playerId = uniqueUserId();
       const p = await connect(server, playerId);
       await startGameWithBot(p);
       const host = await connect(server, uniqueUserId());
-      const code = await createRoom(host, "Avec un joueur occupé");
-      // Il ne peut plus y entrer par le socket : on l'y met directement
+      const code = await createRoom(host, "With a busy player");
+      // They can no longer enter through the socket: put them in directly
       server.roomManager.joinRoom(code, playerId, `user_${playerId}`);
       send(host.ws, { type: "start_game", roomCode: code });
-      await waitFor(host, isError("is already in a game"), "start refusé");
-      assert(
-        !host.messages.some(isType("game_started")),
-        "Aucune partie lancée",
-      );
+      await waitFor(host, isError("is already in a game"), "start refused");
+      assert(!host.messages.some(isType("game_started")), "No game started");
       host.ws.close();
       p.ws.close();
     });
   }),
 
-  test("lobby: partie quittée (socket fermé) → peut recréer une room", async () => {
+  test("lobby: game left (socket closed) → can create a room again", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -885,17 +871,17 @@ const tests = [
       await waitClosed(a);
       await sleep(50);
       const b = await connect(server, userId);
-      const code = await createRoom(b, "Après");
-      assert(inRoom(server, code, userId), "Room créée");
+      const code = await createRoom(b, "After");
+      assert(inRoom(server, code, userId), "Room created");
       b.ws.close();
     });
   }),
 
-  test("lobby: rejoindre la file quitte la room", async () => {
+  test("lobby: joining the queue leaves the room", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
-      const code = await createRoom(a, "Avant la file");
+      const code = await createRoom(a, "Before the queue");
       send(a.ws, { type: "join_queue" });
       await waitFor(a, isType("queue_joined"), "queue_joined");
       await waitFor(
@@ -903,53 +889,53 @@ const tests = [
         (m) => m.type === "room_left" && m.roomCode === code,
         "room_left",
       );
-      assert(!inRoom(server, code, userId), "Plus dans la room");
-      assert(server.queueManager.has(userId), "Dans la file");
+      assert(!inRoom(server, code, userId), "No longer in the room");
+      assert(server.queueManager.has(userId), "In the queue");
       a.ws.close();
     });
   }),
 
-  test("lobby: créer une room quitte la file", async () => {
+  test("lobby: creating a room leaves the queue", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
       send(a.ws, { type: "join_queue" });
       await waitFor(a, isType("queue_joined"), "queue_joined");
-      await createRoom(a, "Après la file");
+      await createRoom(a, "After the queue");
       await waitFor(a, isType("queue_left"), "queue_left");
-      assert(!server.queueManager.has(userId), "Plus dans la file");
+      assert(!server.queueManager.has(userId), "No longer in the queue");
       a.ws.close();
     });
   }),
 
-  test("lobby: leave_room → room_left sur tous les onglets", async () => {
+  test("lobby: leave_room → room_left on all the tabs", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
-      const code = await createRoom(host, "Onglets");
+      const code = await createRoom(host, "Tabs");
       const userId = uniqueUserId();
       const a = await connect(server, userId);
       const b = await connect(server, userId);
       send(a.ws, { type: "join_room", roomCode: code });
-      await waitFor(a, isType("room_updated"), "A dans la room");
+      await waitFor(a, isType("room_updated"), "A in the room");
       send(b.ws, { type: "join_room", roomCode: code });
-      await waitFor(b, isType("room_updated"), "B dans la room");
+      await waitFor(b, isType("room_updated"), "B in the room");
       send(a.ws, { type: "leave_room", roomCode: code });
-      await waitFor(a, isType("room_left"), "room_left sur A");
-      await waitFor(b, isType("room_left"), "room_left sur B");
+      await waitFor(a, isType("room_left"), "room_left on A");
+      await waitFor(b, isType("room_left"), "room_left on B");
       for (const c of [host, a, b]) c.ws.close();
     });
   }),
 
   // ---------------- Invitations ----------------
 
-  test("invite: un invité entre dans une room à mot de passe sans le mot de passe", async () => {
+  test("invite: an invited player enters a password room without the password", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 3,
-        name: "Privée",
+        name: "Private",
         password: "secret",
       });
       const code = (await waitFor(host, isType("room_updated"), "room_updated"))
@@ -963,27 +949,33 @@ const tests = [
         userId: friendId,
       });
       await sleep(100);
-      assert(!host.messages.some(isType("error")), "L'invitation doit passer");
+      assert(
+        !host.messages.some(isType("error")),
+        "The invite must go through",
+      );
       send(friend.ws, { type: "join_room", roomCode: code });
       await waitFor(
         friend,
         isType("room_updated"),
-        "room_updated pour l'invité",
+        "room_updated for the invited player",
       );
-      assert(inRoom(server, code, friendId), "L'invité est dans la room");
+      assert(
+        inRoom(server, code, friendId),
+        "The invited player is in the room",
+      );
       host.ws.close();
       friend.ws.close();
     });
   }),
 
-  test("invite: sans invitation, le mot de passe est toujours demandé", async () => {
+  test("invite: without an invite, the password is still required", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 3,
-        name: "Privée",
+        name: "Private",
         password: "secret",
       });
       const code = (await waitFor(host, isType("room_updated"), "room_updated"))
@@ -1001,20 +993,20 @@ const tests = [
         isError("Password is incorrect"),
         "Password is incorrect",
       );
-      assert(!inRoom(server, code, strangerId), "Pas entré");
+      assert(!inRoom(server, code, strangerId), "Did not enter");
       host.ws.close();
       stranger.ws.close();
     });
   }),
 
-  test("invite: seul un membre de la room peut inviter", async () => {
+  test("invite: only a room member can invite", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
         type: "create_room",
         mode: GameMode.CLASSIC,
         maxPlayers: 3,
-        name: "Privée",
+        name: "Private",
         password: "secret",
       });
       const code = (await waitFor(host, isType("room_updated"), "room_updated"))
@@ -1026,19 +1018,19 @@ const tests = [
         roomCode: code,
         userId: meId,
       });
-      await waitFor(outsider, isError("You are not in this room"), "refus");
+      await waitFor(outsider, isError("You are not in this room"), "refused");
       const me = await connect(server, meId);
       send(me.ws, { type: "join_room", roomCode: code });
       await waitFor(
         me,
         isError("Password is incorrect"),
-        "l'invitation n'a pas compté",
+        "the invite did not count",
       );
       for (const c of [host, outsider, me]) c.ws.close();
     });
   }),
 
-  test("invite: room inconnue ou message incomplet → erreur", async () => {
+  test("invite: unknown room or incomplete message → error", async () => {
     await withServer(async (server) => {
       const a = await connect(server, uniqueUserId());
       send(a.ws, { type: "invite_to_room", roomCode: "ZZZZZZ", userId: "x" });
@@ -1053,32 +1045,61 @@ const tests = [
     });
   }),
 
-  // ---------------- Messages envoyés dès l'ouverture ----------------
+  // ---------------- Avatars ----------------
 
-  test("ws: un message envoyé dès l'ouverture n'est pas perdu", async () => {
+  test("avatar: in the room then in the game, null for a bot", async () => {
+    await withServer(async (server) => {
+      const userId = uniqueUserId();
+      const a = await connect(server, userId);
+      const before = a.messages.length;
+      const gameId = await startGameWithBot(a);
+      const room = a.messages
+        .slice(before)
+        .find((m) => m.type === "room_updated");
+      assert(
+        room.room.players[0].avatarUrl === `/avatars/${userId}.png`,
+        `avatar in the room, got ${room.room.players[0].avatarUrl}`,
+      );
+      const state = [...a.messages]
+        .reverse()
+        .find((m) => m.type === "game_updated" && m.state.id === gameId).state;
+      const me = state.players.find((p: any) => p.userId === userId);
+      const bot = state.players.find((p: any) => p.userId.startsWith("bot_"));
+      assert(me.avatarUrl === `/avatars/${userId}.png`, "avatar in the game");
+      assert(bot.avatarUrl === null, "no avatar for a bot");
+      a.ws.close();
+    });
+  }),
+
+  // ---------------- Messages sent right on open ----------------
+
+  test("ws: a message sent right on open is not lost", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       await connect(server, userId, { dead: true });
 
-      // Le message part dès l'ouverture, avant même connected
+      // The message goes out right on open, even before connected
       const b = openClient(server, userId, {
         onOpen: (ws) =>
           send(ws, {
             type: "create_room",
             mode: GameMode.CLASSIC,
             maxPlayers: 2,
-            name: "Envoyé tôt",
+            name: "Sent early",
           }),
       });
 
       await waitFor(b, isType("connected"), "connected");
       const room = await waitFor(b, isType("room_updated"), "room_updated");
-      assert(room.room.name === "Envoyé tôt", "La room doit avoir été créée");
+      assert(
+        room.room.name === "Sent early",
+        "The room must have been created",
+      );
       b.ws.close();
     });
   }),
 
-  test("ws: plusieurs messages envoyés tôt sont traités dans l'ordre", async () => {
+  test("ws: several messages sent early are handled in order", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       await connect(server, userId, { dead: true });
@@ -1095,19 +1116,19 @@ const tests = [
       const left = b.messages.findIndex(isType("queue_left"));
       assert(
         joined !== -1 && joined < left,
-        "queue_joined doit arriver avant queue_left",
+        "queue_joined must arrive before queue_left",
       );
       assert(
         !server.queueManager.has(userId),
-        "Le joueur ne doit plus être dans la file",
+        "The player must no longer be in the queue",
       );
       b.ws.close();
     });
   }),
 
-  // ---------------- Refresh en pleine partie ----------------
+  // ---------------- Refresh mid-game ----------------
 
-  test("ws: refresh en pleine partie → le joueur reprend sa place", async () => {
+  test("ws: refresh mid-game → the player gets their seat back", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId);
@@ -1116,21 +1137,18 @@ const tests = [
       a.ws.close();
       const b = await connect(server, userId);
       send(b.ws, { type: "join_game", gameId });
-      await waitFor(b, isType("game_updated"), "game_updated après refresh");
+      await waitFor(b, isType("game_updated"), "game_updated after refresh");
 
       await sleep(GRACE_MS + 300);
       const game = server.gameManager.getGame(gameId);
-      assert(
-        game?.status === GameStatus.IN_PROGRESS,
-        "La partie doit continuer",
-      );
+      assert(game?.status === GameStatus.IN_PROGRESS, "The game must go on");
       const me = game!.players.find((p) => p.userId === userId)!;
-      assert(!me.disconnected, "Le joueur ne doit pas être marqué déconnecté");
+      assert(!me.disconnected, "The player must not be marked disconnected");
       b.ws.close();
     });
   }),
 
-  test("ws: refresh dans un lobby → le joueur reste dans la room", async () => {
+  test("ws: refresh in a lobby → the player stays in the room", async () => {
     await withServer(async (server) => {
       const host = await connect(server, uniqueUserId());
       send(host.ws, {
@@ -1149,9 +1167,9 @@ const tests = [
       const userId = uniqueUserId();
       const a = await connect(server, userId, { dead: true });
       send(a.ws, { type: "join_room", roomCode });
-      await waitFor(a, isType("room_updated"), "room_updated sur A");
+      await waitFor(a, isType("room_updated"), "room_updated on A");
 
-      // B rejoint dès l'ouverture, pendant que l'ancien socket se fait tuer
+      // B joins right on open, while the old socket is being killed
       const b = openClient(server, userId, {
         onOpen: (ws) => send(ws, { type: "join_room", roomCode }),
       });
@@ -1160,17 +1178,17 @@ const tests = [
       await sleep(200);
 
       const room = server.roomManager.getRoom(roomCode);
-      assert(room !== undefined, "La room doit exister");
+      assert(room !== undefined, "The room must exist");
       assert(
         JSON.stringify(room).includes(userId),
-        "Le joueur doit toujours être dans la room",
+        "The player must still be in the room",
       );
       host.ws.close();
       b.ws.close();
     });
   }),
 
-  test("ws: socket mort en pleine partie → le nouveau reprend la partie", async () => {
+  test("ws: dead socket mid-game → the new one takes the game back", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId, { dead: true });
@@ -1182,17 +1200,14 @@ const tests = [
 
       await sleep(GRACE_MS + 300);
       const game = server.gameManager.getGame(gameId);
-      assert(
-        game?.status === GameStatus.IN_PROGRESS,
-        "La partie doit continuer",
-      );
+      assert(game?.status === GameStatus.IN_PROGRESS, "The game must go on");
       const me = game!.players.find((p) => p.userId === userId)!;
-      assert(!me.disconnected, "Le joueur ne doit pas être marqué déconnecté");
+      assert(!me.disconnected, "The player must not be marked disconnected");
       b.ws.close();
     });
   }),
 
-  test("ws: join_game envoyé dès l'ouverture après refresh → reçoit l'état", async () => {
+  test("ws: join_game sent right on open after refresh → receives the state", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const a = await connect(server, userId, { dead: true });
@@ -1212,7 +1227,7 @@ const tests = [
 // ============================================================
 
 async function run() {
-  // Import dynamique : les variables d'env doivent être posées avant le chargement
+  // Dynamic import: the env variables must be set before loading
   gameGateway = (await import("../src/gateway/game.gateway.js")).default;
 
   for (const t of tests) {

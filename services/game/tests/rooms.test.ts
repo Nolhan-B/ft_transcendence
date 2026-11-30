@@ -1,7 +1,7 @@
 import process from "node:process";
 import WebSocket from "ws";
 
-// Accepte le certificat SSL auto-signé pour fetch et WebSocket
+// Accept the self-signed SSL certificate for fetch and WebSocket
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
 const API = process.env.API_URL || "https://localhost:8443/api";
@@ -565,7 +565,7 @@ await test("create_room via WebSocket rejects invalid payloads", async () => {
   await client.waitFor("connected");
 
   const invalid = [
-    { mode: "classic", maxPlayers: 50, name: "Too many" }, // 16+ joueurs faisait planter createGame
+    { mode: "classic", maxPlayers: 50, name: "Too many" }, // 16+ players used to crash createGame
     { mode: "classic", maxPlayers: 1, name: "Too few" },
     { mode: "classic", maxPlayers: 2.5, name: "Not integer" },
     { mode: "classic", maxPlayers: 4, name: "   " },
@@ -582,7 +582,7 @@ await test("create_room via WebSocket rejects invalid payloads", async () => {
     );
   }
 
-  // Le service est toujours debout et accepte un payload valide
+  // The service is still up and accepts a valid payload
   client.send({
     type: "create_room",
     mode: "classic",
@@ -615,7 +615,7 @@ await test("update_room rejects invalid settings", async () => {
   };
   const invalid = [
     null,
-    {}, // settings vides : le stacking absent permettait d'ignorer un +2
+    {}, // empty settings: missing stacking allowed ignoring a +2
     [],
     { ...valid, stacking: "foo" },
     { ...valid, jumpIn: "true" },
@@ -630,7 +630,7 @@ await test("update_room rejects invalid settings", async () => {
     );
   }
 
-  // Les cles inconnues ne sont pas stockees
+  // Unknown keys are not stored
   client.send({
     type: "update_room",
     roomCode: res.roomCode,

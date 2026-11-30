@@ -12,7 +12,7 @@ import { QueueManager } from "../src/managers/queue.manager.js";
 process.env.BOT_MIN_DELAY_MS = "500";
 process.env.BOT_EXTRA_DELAY_MS = "1000";
 
-// Délai de grâce court : doit être défini AVANT de charger le gateway
+// Short grace delay: must be set BEFORE loading the gateway
 const GRACE_MS = 500;
 process.env.RECONNECT_GRACE_MS = String(GRACE_MS);
 
@@ -101,7 +101,7 @@ async function connectUser(server: Server, userId: string): Promise<WebSocket> {
   const { ws, firstMsg } = await connectWs(server.port, token);
   assert(
     firstMsg.type === "connected",
-    `Doit recevoir connected, a reçu ${JSON.stringify(firstMsg)}`,
+    `Should receive connected, got ${JSON.stringify(firstMsg)}`,
   );
   server.sockets.push(ws);
   return ws;
@@ -122,7 +122,7 @@ function waitForMessage(
       if (msg.type === "error" && type !== "error") {
         clearTimeout(timeout);
         ws.off("message", handler);
-        reject(new Error(`Erreur serveur: ${JSON.stringify(msg)}`));
+        reject(new Error(`Server error: ${JSON.stringify(msg)}`));
         return;
       }
       if (msg.type === type) {
@@ -135,7 +135,7 @@ function waitForMessage(
   });
 }
 
-// Collecte tous les messages reçus pendant `ms` millisecondes
+// Collects all the messages received during `ms` milliseconds
 function collect(ws: WebSocket, ms: number): Promise<any[]> {
   return new Promise((resolve) => {
     const messages: any[] = [];
@@ -154,7 +154,7 @@ function send(ws: WebSocket, msg: any) {
 
 async function closeWs(ws: WebSocket) {
   ws.close();
-  await sleep(100); // laisse le handler "close" du serveur s'exécuter
+  await sleep(100); // let the server's "close" handler run
 }
 
 async function withServer(fn: (server: Server) => Promise<void>) {
@@ -188,7 +188,7 @@ async function startAndJoin(
   send(leader, { type: "start_game", roomCode });
   const results = await Promise.all(started);
   const gameId = results[0].gameId;
-  assert(gameId !== undefined, "Doit recevoir un gameId");
+  assert(gameId !== undefined, "Should receive a gameId");
 
   for (const ws of humans) {
     send(ws, { type: "join_game", gameId });
@@ -197,7 +197,7 @@ async function startAndJoin(
   return gameId;
 }
 
-// Partie entre deux humains, sans bot : les coups sont déterministes
+// Game between two humans, no bot: the moves are deterministic
 async function setupHumanGame(server: Server) {
   const idA = uniqueUserId("alice");
   const idB = uniqueUserId("bob");
@@ -212,7 +212,7 @@ async function setupHumanGame(server: Server) {
   return { idA, idB, wsA, wsB, gameId };
 }
 
-// Partie humain contre bot
+// Human vs bot game
 async function setupBotGame(server: Server) {
   const idA = uniqueUserId("alice");
   const wsA = await connectUser(server, idA);
@@ -223,7 +223,7 @@ async function setupBotGame(server: Server) {
   return { idA, wsA, gameId };
 }
 
-// Connecte un nouvel utilisateur et le fait regarder la partie
+// Connects a new user and makes them watch the game
 async function spectate(server: Server, gameId: string) {
   const id = uniqueUserId("watcher");
   const ws = await connectUser(server, id);
@@ -243,41 +243,35 @@ function allHandsHidden(state: any): boolean {
 // ============================================================
 
 const tests = [
-  // ---------------- Démarrage du mode spectateur ----------------
+  // ---------------- Starting spectator mode ----------------
 
-  test("spectate: reçoit spectate_started avec l'état de la partie", async () => {
+  test("spectate: receives spectate_started with the game state", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { started } = await spectate(server, gameId);
 
-      assert(
-        started.state !== undefined,
-        "spectate_started doit contenir un state",
-      );
-      assert(
-        started.state.id === gameId,
-        "Le state doit être celui de la partie",
-      );
+      assert(started.state !== undefined, "spectate_started must hold a state");
+      assert(started.state.id === gameId, "The state must be the game's state");
       assert(
         started.state.status === GameStatus.IN_PROGRESS,
-        "La partie doit être en cours",
+        "The game must be in progress",
       );
     });
   }),
 
-  test("spectate: toutes les mains sont cachées", async () => {
+  test("spectate: all the hands are hidden", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { started } = await spectate(server, gameId);
 
       assert(
         allHandsHidden(started.state),
-        "Le spectateur ne doit voir aucune carte",
+        "The spectator must not see any card",
       );
     });
   }),
 
-  test("spectate: le nombre de cartes de chaque joueur est correct", async () => {
+  test("spectate: each player's card count is correct", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { started } = await spectate(server, gameId);
@@ -287,19 +281,16 @@ const tests = [
         const seen = started.state.players.find(
           (p: any) => p.userId === real.userId,
         );
-        assert(
-          seen !== undefined,
-          `Le joueur ${real.userId} doit être visible`,
-        );
+        assert(seen !== undefined, `Player ${real.userId} must be visible`);
         assert(
           seen.hand.length === real.hand.length,
-          `Nombre de cartes faux pour ${real.userId} : ${seen.hand.length} au lieu de ${real.hand.length}`,
+          `Wrong card count for ${real.userId} : ${seen.hand.length} instead of ${real.hand.length}`,
         );
       }
     });
   }),
 
-  test("spectate: voit la carte du dessus, la couleur et le tour courant", async () => {
+  test("spectate: sees the top card, the color and the current turn", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { started } = await spectate(server, gameId);
@@ -307,11 +298,11 @@ const tests = [
 
       assert(
         started.state.topCard.id === game.topCard.id,
-        "topCard doit être visible",
+        "topCard must be visible",
       );
       assert(
         started.state.currentColor === game.currentColor,
-        "currentColor doit être visible",
+        "currentColor must be visible",
       );
       const current = game.players.find((p) => p.isCurrentTurn)!;
       const seenCurrent = started.state.players.find(
@@ -319,12 +310,12 @@ const tests = [
       );
       assert(
         seenCurrent?.userId === current.userId,
-        "Le joueur courant doit être visible",
+        "The current player must be visible",
       );
     });
   }),
 
-  test("spectate: plusieurs spectateurs peuvent regarder la même partie", async () => {
+  test("spectate: several spectators can watch the same game", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const s1 = await spectate(server, gameId);
@@ -334,13 +325,13 @@ const tests = [
       for (const s of [s1, s2, s3]) {
         assert(
           s.started.state.id === gameId,
-          "Chaque spectateur doit recevoir l'état",
+          "Each spectator must receive the state",
         );
       }
     });
   }),
 
-  test("spectate: un même socket peut regarder deux parties différentes", async () => {
+  test("spectate: the same socket can watch two different games", async () => {
     await withServer(async (server) => {
       const g1 = await setupHumanGame(server);
       const g2 = await setupHumanGame(server);
@@ -352,91 +343,88 @@ const tests = [
       send(ws, { type: "spectate_game", gameId: g2.gameId });
       const st2 = await waitForMessage(ws, "spectate_started");
 
-      assert(st1.state.id === g1.gameId, "Doit recevoir la partie 1");
-      assert(st2.state.id === g2.gameId, "Doit recevoir la partie 2");
+      assert(st1.state.id === g1.gameId, "Should receive game 1");
+      assert(st2.state.id === g2.gameId, "Should receive game 2");
     });
   }),
 
-  // ---------------- Refus ----------------
+  // ---------------- Refusals ----------------
 
-  test("spectate: refuse une partie inexistante", async () => {
+  test("spectate: refuses a game that does not exist", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId("watcher"));
-      send(ws, { type: "spectate_game", gameId: "partie-qui-existe-pas" });
+      send(ws, { type: "spectate_game", gameId: "game-that-does-not-exist" });
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Game not found",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("spectate: un joueur ne peut pas regarder sa propre partie", async () => {
+  test("spectate: a player cannot watch their own game", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       send(wsA, { type: "spectate_game", gameId });
       const err = await waitForMessage(wsA, "error");
       assert(
         err.message === "You are a player in this game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("spectate: refuse un message sans gameId", async () => {
+  test("spectate: refuses a message without a gameId", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId("watcher"));
       send(ws, { type: "spectate_game" });
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Invalid message format",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("spectate: refuse leave_spectate sans gameId", async () => {
+  test("spectate: refuses leave_spectate without a gameId", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId("watcher"));
       send(ws, { type: "leave_spectate" });
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Invalid message format",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  // ---------------- Le spectateur ne peut pas agir ----------------
+  // ---------------- The spectator cannot act ----------------
 
-  test("spectate: ne peut pas jouer de carte", async () => {
+  test("spectate: cannot play a card", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
       const game = server.gameManager.getGame(gameId)!;
       const topBefore = game.topCard.id;
 
-      // Il tente même de jouer une vraie carte d'un joueur
+      // They even try to play a real card of a player
       const realCard = game.players[0].hand[0];
       send(ws, { type: "play_card", gameId, cardId: realCard.id });
       const err = await waitForMessage(ws, "error");
 
       assert(
         err.message === "Invalid move",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
-      assert(
-        game.topCard.id === topBefore,
-        "La carte du dessus ne doit pas changer",
-      );
+      assert(game.topCard.id === topBefore, "The top card must not change");
       assert(
         game.players[0].hand.some((c) => c.id === realCard.id),
-        "La carte doit rester dans la main du joueur",
+        "The card must stay in the player's hand",
       );
     });
   }),
 
-  test("spectate: ne peut pas piocher", async () => {
+  test("spectate: cannot draw", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -448,16 +436,16 @@ const tests = [
 
       assert(
         err.message === "Cannot draw card",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
       assert(
         game.drawPile.length === pileBefore,
-        "La pioche ne doit pas changer",
+        "The draw pile must not change",
       );
     });
   }),
 
-  test("spectate: ne peut pas rejoindre la partie comme joueur", async () => {
+  test("spectate: cannot join the game as a player", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -466,29 +454,29 @@ const tests = [
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "You are not part of this game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("spectate: ne peut pas challenger un bluff ni accepter un +4", async () => {
+  test("spectate: cannot challenge a bluff or accept a +4", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
 
       send(ws, { type: "challenge_bluff", gameId });
       const err1 = await waitForMessage(ws, "error");
-      assert(err1.type === "error", "challenge_bluff doit être refusé");
+      assert(err1.type === "error", "challenge_bluff must be refused");
 
       send(ws, { type: "accept_wild_draw4", gameId });
       const err2 = await waitForMessage(ws, "error");
-      assert(err2.type === "error", "accept_wild_draw4 doit être refusé");
+      assert(err2.type === "error", "accept_wild_draw4 must be refused");
     });
   }),
 
-  // ---------------- Réception des mises à jour ----------------
+  // ---------------- Receiving updates ----------------
 
-  test("spectate: reçoit game_updated quand un joueur joue", async () => {
+  test("spectate: receives game_updated when a player plays", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -497,35 +485,29 @@ const tests = [
       send(wsA, { type: "draw_card", gameId });
       const msg = await update;
 
-      assert(
-        msg.state.id === gameId,
-        "La mise à jour doit concerner la partie",
-      );
+      assert(msg.state.id === gameId, "The update must be about the game");
     });
   }),
 
-  test("spectate: les mises à jour cachent toujours toutes les mains", async () => {
+  test("spectate: updates always hide all the hands", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, idA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
       const game = server.gameManager.getGame(gameId)!;
 
-      // Plusieurs tours : chacun pioche à son tour
+      // Several turns: each one draws on their turn
       for (let i = 0; i < 6; i++) {
         const current = game.players.find((p) => p.isCurrentTurn)!;
         const wsCurrent = current.userId === idA ? wsA : wsB;
         const update = waitForMessage(ws, "game_updated");
         send(wsCurrent, { type: "draw_card", gameId });
         const msg = await update;
-        assert(
-          allHandsHidden(msg.state),
-          `Une main est visible au tour ${i + 1}`,
-        );
+        assert(allHandsHidden(msg.state), `A hand is visible at turn ${i + 1}`);
       }
     });
   }),
 
-  test("spectate: le nombre de cartes suit les coups", async () => {
+  test("spectate: the card count follows the moves", async () => {
     await withServer(async (server) => {
       const { wsA, idA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -539,12 +521,12 @@ const tests = [
       const seenA = msg.state.players.find((p: any) => p.userId === idA);
       assert(
         seenA.hand.length === before + 1,
-        `A doit avoir ${before + 1} cartes pour le spectateur, en a ${seenA.hand.length}`,
+        `A must have ${before + 1} cards for the spectator, has ${seenA.hand.length}`,
       );
     });
   }),
 
-  test("spectate: tous les spectateurs reçoivent la mise à jour", async () => {
+  test("spectate: all the spectators receive the update", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const s1 = await spectate(server, gameId);
@@ -557,7 +539,7 @@ const tests = [
     });
   }),
 
-  test("spectate: reçoit les coups des bots", async () => {
+  test("spectate: receives the bots' moves", async () => {
     await withServer(async (server) => {
       const { wsA, idA, gameId } = await setupBotGame(server);
       const { ws } = await spectate(server, gameId);
@@ -570,16 +552,13 @@ const tests = [
         await humanMove;
       }
 
-      // Le bot joue en 0,5 à 1,5 s
+      // The bot plays in 0.5 to 1.5 s
       const botMove = await waitForMessage(ws, "game_updated", 3000);
-      assert(
-        allHandsHidden(botMove.state),
-        "La main du bot doit rester cachée",
-      );
+      assert(allHandsHidden(botMove.state), "The bot's hand must stay hidden");
     });
   }),
 
-  test("spectate: s'abonner deux fois ne duplique pas les mises à jour", async () => {
+  test("spectate: subscribing twice does not duplicate the updates", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -595,12 +574,12 @@ const tests = [
 
       assert(
         received.length === 1,
-        `Le spectateur doit recevoir 1 game_updated, en a reçu ${received.length}`,
+        `The spectator must receive 1 game_updated, got ${received.length}`,
       );
     });
   }),
 
-  test("spectate: les joueurs voient toujours leurs propres cartes", async () => {
+  test("spectate: the players still see their own cards", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, idA, idB, gameId } = await setupHumanGame(server);
       await spectate(server, gameId);
@@ -614,22 +593,22 @@ const tests = [
       const meB = mB.state.players.find((p: any) => p.userId === idB);
       assert(
         meA.hand.every((c: any) => c.id !== ""),
-        "A doit voir ses cartes",
+        "A must see their cards",
       );
       assert(
         meB.hand.every((c: any) => c.id !== ""),
-        "B doit voir ses cartes",
+        "B must see their cards",
       );
 
       const otherForA = mA.state.players.find((p: any) => p.userId === idB);
       assert(
         otherForA.hand.every((c: any) => c.id === ""),
-        "A ne doit pas voir les cartes de B",
+        "A must not see B's cards",
       );
     });
   }),
 
-  test("spectate: les joueurs ne reçoivent pas spectate_started", async () => {
+  test("spectate: the players do not receive spectate_started", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const msgsA = collect(wsA, 400);
@@ -639,123 +618,117 @@ const tests = [
       const all = [...(await msgsA), ...(await msgsB)];
       assert(
         !all.some((m) => m.type === "spectate_started"),
-        "spectate_started ne doit être envoyé qu'au spectateur",
+        "spectate_started must only be sent to the spectator",
       );
     });
   }),
 
   // ---------------- Chat ----------------
 
-  test("chat: le spectateur lit les messages des joueurs", async () => {
+  test("chat: the spectator reads the players' messages", async () => {
     await withServer(async (server) => {
       const { wsA, idA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
 
       const chat = waitForMessage(ws, "chat_message");
-      send(wsA, { type: "chat_message", gameId, content: "salut" });
+      send(wsA, { type: "chat_message", gameId, content: "hi" });
       const msg = await chat;
 
-      assert(msg.content === "salut", `Contenu inattendu : ${msg.content}`);
-      assert(msg.userId === idA, "Le message doit venir de A");
-      assert(
-        msg.username !== "",
-        "Le pseudo de l'expéditeur doit être présent",
-      );
+      assert(msg.content === "hi", `Unexpected content: ${msg.content}`);
+      assert(msg.userId === idA, "The message must come from A");
+      assert(msg.username !== "", "The sender's username must be there");
     });
   }),
 
-  test("chat: le spectateur ne peut pas écrire", async () => {
+  test("chat: the spectator cannot write", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
 
       const msgsA = collect(wsA, 400);
       const msgsB = collect(wsB, 400);
-      send(ws, { type: "chat_message", gameId, content: "je suis spectateur" });
+      send(ws, { type: "chat_message", gameId, content: "I am a spectator" });
       const err = await waitForMessage(ws, "error");
 
       assert(
         err.message === "You are not part of this game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
       const all = [...(await msgsA), ...(await msgsB)];
       assert(
         !all.some((m) => m.type === "chat_message"),
-        "Les joueurs ne doivent pas recevoir le message du spectateur",
+        "The players must not receive the spectator's message",
       );
     });
   }),
 
-  test("chat: un utilisateur extérieur ne peut pas écrire", async () => {
+  test("chat: an outside user cannot write", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const outsider = await connectUser(server, uniqueUserId("outsider"));
 
       const msgsA = collect(wsA, 400);
-      send(outsider, { type: "chat_message", gameId, content: "coucou" });
+      send(outsider, { type: "chat_message", gameId, content: "hello" });
       const err = await waitForMessage(outsider, "error");
 
       assert(
         err.message === "You are not part of this game",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
       assert(
         !(await msgsA).some((m) => m.type === "chat_message"),
-        "A ne doit pas recevoir le message d'un extérieur",
+        "A must not receive a message from an outsider",
       );
     });
   }),
 
-  test("chat: refuse un message vide", async () => {
+  test("chat: refuses an empty message", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       send(wsA, { type: "chat_message", gameId, content: "" });
       const err = await waitForMessage(wsA, "error");
       assert(
         err.message === "Invalid message",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("chat: refuse un message composé uniquement d'espaces", async () => {
+  test("chat: refuses a message made only of spaces", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       send(wsA, { type: "chat_message", gameId, content: "    \n\t  " });
       const err = await waitForMessage(wsA, "error");
       assert(
         err.message === "Invalid message",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("chat: refuse un message de plus de 500 caractères", async () => {
+  test("chat: refuses a message of more than 500 characters", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       send(wsA, { type: "chat_message", gameId, content: "a".repeat(501) });
       const err = await waitForMessage(wsA, "error");
       assert(
         err.message === "Invalid message",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("chat: accepte un message de exactement 500 caractères", async () => {
+  test("chat: accepts a message of exactly 500 characters", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const chat = waitForMessage(wsB, "chat_message");
       send(wsA, { type: "chat_message", gameId, content: "a".repeat(500) });
       const msg = await chat;
-      assert(
-        msg.content.length === 500,
-        "Le message de 500 caractères doit passer",
-      );
+      assert(msg.content.length === 500, "The 500-character message must pass");
     });
   }),
 
-  test("chat: les espaces autour du message sont retirés", async () => {
+  test("chat: spaces around the message are removed", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -765,30 +738,30 @@ const tests = [
       send(wsA, { type: "chat_message", gameId, content: "   gg   " });
       const [mB, mS] = await Promise.all([chatB, chatS]);
 
-      assert(mB.content === "gg", `B a reçu "${mB.content}"`);
-      assert(mS.content === "gg", `Le spectateur a reçu "${mS.content}"`);
+      assert(mB.content === "gg", `B got "${mB.content}"`);
+      assert(mS.content === "gg", `The spectator got "${mS.content}"`);
     });
   }),
 
-  test("chat: refuse un message pour une partie inexistante", async () => {
+  test("chat: refuses a message for a game that does not exist", async () => {
     await withServer(async (server) => {
       const ws = await connectUser(server, uniqueUserId("player"));
       send(ws, {
         type: "chat_message",
-        gameId: "partie-qui-existe-pas",
+        gameId: "game-that-does-not-exist",
         content: "hey",
       });
       const err = await waitForMessage(ws, "error");
       assert(
         err.message === "Game not found",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  // ---------------- Quitter le mode spectateur ----------------
+  // ---------------- Leaving spectator mode ----------------
 
-  test("leave_spectate: ne reçoit plus de mises à jour", async () => {
+  test("leave_spectate: no more updates", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -802,12 +775,12 @@ const tests = [
 
       assert(
         !received.some((m) => m.type === "game_updated"),
-        "Le spectateur parti ne doit plus rien recevoir",
+        "The spectator who left must not receive anything",
       );
     });
   }),
 
-  test("leave_spectate: les autres spectateurs continuent de recevoir", async () => {
+  test("leave_spectate: the other spectators keep receiving", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const s1 = await spectate(server, gameId);
@@ -822,25 +795,25 @@ const tests = [
     });
   }),
 
-  test("leave_spectate: sans être spectateur, ne plante pas et ne répond rien", async () => {
+  test("leave_spectate: without being a spectator, does not crash and answers nothing", async () => {
     await withServer(async (server) => {
       const { gameId } = await setupHumanGame(server);
       const ws = await connectUser(server, uniqueUserId("watcher"));
 
       const messages = collect(ws, 400);
       send(ws, { type: "leave_spectate", gameId });
-      send(ws, { type: "leave_spectate", gameId: "partie-qui-existe-pas" });
+      send(ws, { type: "leave_spectate", gameId: "game-that-does-not-exist" });
       const received = await messages;
 
       assert(
         !received.some((m) => m.type === "error"),
-        "leave_spectate ne doit pas renvoyer d'erreur",
+        "leave_spectate must not return an error",
       );
-      assert(ws.readyState === WebSocket.OPEN, "Le socket doit rester ouvert");
+      assert(ws.readyState === WebSocket.OPEN, "The socket must stay open");
     });
   }),
 
-  test("leave_spectate: peut revenir regarder après être parti", async () => {
+  test("leave_spectate: can come back to watch after leaving", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -856,9 +829,9 @@ const tests = [
     });
   }),
 
-  // ---------------- Déconnexions ----------------
+  // ---------------- Disconnections ----------------
 
-  test("spectate: la déconnexion du spectateur ne gêne pas la partie", async () => {
+  test("spectate: the spectator's disconnection does not disturb the game", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -873,12 +846,12 @@ const tests = [
       const game = server.gameManager.getGame(gameId);
       assert(
         game?.status === GameStatus.IN_PROGRESS,
-        "La partie doit continuer après le départ du spectateur",
+        "The game must go on after the spectator leaves",
       );
     });
   }),
 
-  test("spectate: le spectateur ne reçoit pas player_left à son propre départ", async () => {
+  test("spectate: the spectator does not receive player_left when they leave", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const { ws, id } = await spectate(server, gameId);
@@ -890,12 +863,12 @@ const tests = [
       const all = [...(await msgsA), ...(await msgsB)];
       assert(
         !all.some((m) => m.type === "player_left" && m.userId === id),
-        "Le départ d'un spectateur ne doit pas être annoncé comme un départ de joueur",
+        "A spectator leaving must not be announced as a player leaving",
       );
     });
   }),
 
-  test("spectate: reçoit player_left quand un joueur part", async () => {
+  test("spectate: receives player_left when a player leaves", async () => {
     await withServer(async (server) => {
       const { wsA, idA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -903,11 +876,11 @@ const tests = [
       const left = waitForMessage(ws, "player_left");
       await closeWs(wsA);
       const msg = await left;
-      assert(msg.userId === idA, "player_left doit concerner A");
+      assert(msg.userId === idA, "player_left must be about A");
     });
   }),
 
-  test("spectate: un spectateur ne maintient pas en vie une partie sans joueur", async () => {
+  test("spectate: a spectator does not keep alive a game without players", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupBotGame(server);
       await spectate(server, gameId);
@@ -917,14 +890,14 @@ const tests = [
 
       assert(
         server.gameManager.getGame(gameId) === undefined,
-        "La partie doit être terminée même si quelqu'un la regarde",
+        "The game must be over even if someone is watching it",
       );
     });
   }),
 
-  // ---------------- Fin de partie ----------------
+  // ---------------- Game end ----------------
 
-  test("spectate: reçoit game_ended avec le gagnant", async () => {
+  test("spectate: receives game_ended with the winner", async () => {
     await withServer(async (server) => {
       const { wsA, idB, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -933,11 +906,11 @@ const tests = [
       await closeWs(wsA);
       const msg = await ended;
 
-      assert(msg.winnerId === idB, `B doit gagner, winnerId = ${msg.winnerId}`);
+      assert(msg.winnerId === idB, `B must win, winnerId = ${msg.winnerId}`);
     });
   }),
 
-  test("spectate: impossible de regarder une partie terminée", async () => {
+  test("spectate: cannot watch a finished game", async () => {
     await withServer(async (server) => {
       const { wsA, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -952,12 +925,12 @@ const tests = [
       const err = await waitForMessage(late, "error");
       assert(
         err.message === "Game not found",
-        `Message inattendu : ${err.message}`,
+        `Unexpected message: ${err.message}`,
       );
     });
   }),
 
-  test("spectate: plus aucun message après la fin de la partie", async () => {
+  test("spectate: no more messages after the game ends", async () => {
     await withServer(async (server) => {
       const { wsA, wsB, gameId } = await setupHumanGame(server);
       const { ws } = await spectate(server, gameId);
@@ -971,7 +944,7 @@ const tests = [
       const received = await messages;
       assert(
         !received.some((m) => m.type === "game_updated"),
-        "Le spectateur ne doit plus recevoir de mises à jour après la fin",
+        "The spectator must not receive updates after the end",
       );
     });
   }),
@@ -982,7 +955,7 @@ const tests = [
 // ============================================================
 
 async function run() {
-  // Import dynamique : la variable d'env doit être posée avant le chargement
+  // Dynamic import: the env variable must be set before loading
   gameGateway = (await import("../src/gateway/game.gateway.js")).default;
 
   for (const t of tests) {

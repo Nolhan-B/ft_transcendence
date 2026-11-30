@@ -6,15 +6,15 @@ export interface Room {
   password?: string;
   leaderId: string;
   maxPlayers: number;
-  players: { id: string; username: string }[];
+  players: { id: string; username: string; avatarUrl?: string | null }[];
   mode: GameMode;
   settings: GameSettings;
   createdAt: Date;
-  // Joueurs invites par un membre : ils entrent sans le mot de passe
+  // Players invited by a member: they enter without the password
   invited: Set<string>;
 }
 
-// Une room n'a jamais plus d'invites que ca (un membre qui spamme)
+// A room never has more invites than this (a spamming member)
 const MAX_INVITED = 50;
 
 export class RoomManager {
@@ -27,6 +27,7 @@ export class RoomManager {
     maxPlayers: number,
     name?: string,
     password?: string,
+    avatarUrl: string | null = null,
   ): string {
     let roomCode: string;
 
@@ -48,7 +49,7 @@ export class RoomManager {
       password: password,
       leaderId: leaderId,
       maxPlayers: maxPlayers,
-      players: [{ id: leaderId, username: username }],
+      players: [{ id: leaderId, username: username, avatarUrl }],
       mode: mode,
       settings: defaultSettings,
       createdAt: new Date(),
@@ -80,6 +81,7 @@ export class RoomManager {
     userId: string,
     username: string,
     password?: string,
+    avatarUrl: string | null = null,
   ): { ok: true; room: Room } | { ok: false; error: string } {
     const room = this.getRoom(code);
     if (!room)
@@ -99,7 +101,7 @@ export class RoomManager {
         return { ok: false, error: "Password is incorrect" };
     }
 
-    room.players.push({ id: userId, username: username });
+    room.players.push({ id: userId, username: username, avatarUrl });
 
     return { ok: true, room: room };
   }
@@ -113,8 +115,8 @@ export class RoomManager {
     room.settings = settings;
   }
 
-  // Un membre de la room invite un joueur : il pourra entrer sans le mot de
-  // passe (le membre le connait, il pourrait aussi bien le lui donner)
+  // A room member invites a player: they can enter without the
+  // password (the member knows it, they could just as well give it)
   invite(
     code: string,
     memberId: string,

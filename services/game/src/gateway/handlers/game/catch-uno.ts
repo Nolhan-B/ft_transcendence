@@ -13,7 +13,7 @@ export function handleCatchUno(
     return;
   }
 
-  // L'appelant doit etre un joueur actif de cette partie
+  // The caller must be an active player of this game
   const catcher = game.players.find((p) => p.userId === ctx.userId);
   if (!catcher || catcher.disconnected) {
     ctx.sendError(ctx.socket, "You are not part of this game");
@@ -25,22 +25,22 @@ export function handleCatchUno(
     return;
   }
 
-  // La cible doit etre dans cette partie
+  // The target must be in this game
   const targetPlayer = game.players.find((p) => p.userId === msg.targetUserId);
   if (!targetPlayer) {
     ctx.sendError(ctx.socket, "Target is not part of this game");
     return;
   }
 
-  // Attrapable seulement dans la fenetre ET avec encore 1 seule carte (s'il a
-  // pioche depuis, il n'est plus en situation de UNO)
+  // Can be caught only in the window AND with still a single card (if they
+  // drew since, they are no longer in UNO)
   const key = unoKey(game.id, msg.targetUserId);
   if (!ctx.unoTimers.has(key) || targetPlayer.hand.length !== 1) {
     ctx.sendError(ctx.socket, "Player already called UNO or not in UNO state");
     return;
   }
 
-  // Tout est verifie : on applique la penalite
+  // Everything is checked: apply the penalty
   clearTimeout(ctx.unoTimers.get(key));
   ctx.unoTimers.delete(key);
 

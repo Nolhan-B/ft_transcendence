@@ -1,14 +1,14 @@
 import { GatewayContext } from "../../types.js";
 
-// Invitation envoyee depuis le chat : l'invite pourra rejoindre la room sans
-// son mot de passe. Pas de reponse en cas de succes, le chat envoie le message.
+// Invite sent from the chat: the invited player can join the room without
+// its password. No answer on success, the chat sends the message.
 export async function handleInviteToRoom(
   ctx: GatewayContext,
   msg: { roomCode: string; userId: string },
 ): Promise<void> {
-  // Pas d'invitation entre deux joueurs dont l'un a bloque l'autre (le
-  // message du chat est deja refuse, mais l'invitation laissait entrer dans
-  // une room privee sans son mot de passe)
+  // No invite between two players when one has blocked the other (the
+  // chat message is already refused, but the invite let them into
+  // a private room without its password)
   const block = await ctx.fastify.prisma.blockedFriendship.findFirst({
     where: {
       OR: [

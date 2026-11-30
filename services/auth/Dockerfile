@@ -8,8 +8,14 @@ COPY package*.json ./
 COPY shared/package*.json ./shared/
 COPY services/auth/package*.json ./services/auth/
 
-RUN --mount=type=cache,target=/root/.npm \
-    npm install --workspace=auth-service --workspace=shared
+# A fresh machine (no npm cache) builds the 5 images at once: npm installs
+# failed now and then (network errors, or esbuild's binary run right after
+# being written: ETXTBSY), and make up stopped. sharing=locked makes the
+# installs take turns on the shared cache, network errors are retried, and
+# a failed install gets a second try.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm install --fetch-retries=5 --workspace=auth-service --workspace=shared \
+    || npm install --fetch-retries=5 --workspace=auth-service --workspace=shared
 
 # Build shared package once (generates Prisma Client and compiles shared TS)
 COPY shared ./shared

@@ -1,23 +1,23 @@
 import { createHmac, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 
-// Jeton de l'etape 2FA (login avec 2FA active -> /2fa/validate).
+// 2FA step token (login with 2FA enabled -> /2fa/validate).
 //
-// Audit F-03 : il etait signe avec la cle des sessions, donc tous les
-// services l'acceptaient comme une session, sans code TOTP. Il est
-// maintenant signe avec une cle derivee que seul ce service connait : partout
-// ailleurs la signature est fausse (401). Il ne sert qu'une fois, et un code
-// TOTP deja utilise ne peut pas etre rejoue dans sa fenetre (audit F-24).
+// Audit F-03: it was signed with the session key, so every
+// service accepted it as a session, without a TOTP code. It is
+// now signed with a derived key that only this service knows: everywhere
+// else the signature is wrong (401). It works only once, and a TOTP code
+// already used cannot be replayed within its window (audit F-24).
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
-// Un code TOTP est valable 30 s, avec une tolerance d'une fenetre
+// A TOTP code is valid for 30 s, with a tolerance of one window
 const TOTP_REPLAY_MS = 90 * 1000;
-// Codes faux acceptes par jeton avant qu'il soit grille (audit F-06)
+// Wrong codes allowed per token before it is burned (audit F-06)
 const MAX_FAILED_CODES = 5;
 
 let challengeKey = "";
 
-// Appele au demarrage avec le secret des sessions
+// Called at startup with the session secret
 export function initChallengeKey(jwtSecret: string): void {
   challengeKey = createHmac("sha256", jwtSecret)
     .update("2fa-challenge")
@@ -30,7 +30,7 @@ interface ChallengePayload {
   scope: "2fa";
 }
 
-// Jetons deja consommes, et dernier code TOTP accepte par utilisateur
+// Tokens already used, and last TOTP code accepted per user
 const usedChallenges = new Map<string, number>();
 const lastCodes = new Map<string, { code: string; at: number }>();
 const failedCodes = new Map<string, { count: number; expires: number }>();
@@ -54,7 +54,7 @@ export function signChallenge(
   );
 }
 
-// L'id de l'utilisateur si le jeton est valide et pas encore utilise
+// The user id if the token is valid and not used yet
 export function readChallenge(
   fastify: FastifyInstance,
   token: string,
@@ -71,7 +71,7 @@ export function readChallenge(
   }
 }
 
-// Apres une validation reussie : le jeton et le code ne servent plus
+// After a successful validation: the token and the code cannot be used again
 export function consumeChallenge(
   fastify: FastifyInstance,
   token: string,
@@ -85,8 +85,8 @@ export function consumeChallenge(
   lastCodes.set(userId, { code, at: now });
 }
 
-// Code faux : au bout de MAX_FAILED_CODES, le jeton ne sert plus (il faut
-// se reconnecter avec le mot de passe)
+// Wrong code: after MAX_FAILED_CODES, the token is dead (the user must
+// log in again with the password)
 export function recordFailedCode(
   fastify: FastifyInstance,
   token: string,
@@ -101,7 +101,7 @@ export function recordFailedCode(
     usedChallenges.set(jti, now + CHALLENGE_TTL_MS);
 }
 
-// Ce code vient deja d'ouvrir une session pour cet utilisateur
+// This code already opened a session for this user
 export function isReplayedCode(userId: string, code: string): boolean {
   const last = lastCodes.get(userId);
   return !!last && last.code === code && Date.now() - last.at <= TOTP_REPLAY_MS;

@@ -16,21 +16,21 @@ import { handleCallUno } from "./call-uno.js";
 import { handleCatchUno } from "./catch-uno.js";
 import { unoKey } from "../../utils.js";
 
-// Delai de reflexion du bot : entre 2,5 s et 4,5 s par defaut, pour que les
-// humains voient passer les coups. Reglable par l'environnement (les tests le
-// raccourcissent). Lu a chaque coup, pas au chargement du module. Doit rester
-// sous BLUFF_TIMEOUT_MS, sinon le bot n'a jamais le temps de contester un +4
+// Bot thinking delay: between 2.5 s and 4.5 s by default, so that
+// humans can follow the moves. Set through the environment (tests
+// shorten it). Read on every move, not when the module loads. Must stay
+// below BLUFF_TIMEOUT_MS, otherwise the bot never has time to challenge a +4
 function botDelayMs(): number {
   const min = Number(process.env.BOT_MIN_DELAY_MS) || 2500;
   const extra = Number(process.env.BOT_EXTRA_DELAY_MS) || 2000;
   return min + Math.random() * extra;
 }
 
-// A appeler apres tout changement de tour (coup d'un joueur, timer AFK, timer
-// de bluff, deconnexion) : fait jouer le bot si c'est son tour, et relance
-// toujours un chrono neuf. Sans ca, le chrono du joueur precedent continuait :
-// un humain qui jouait a 1 s de la fin faisait expirer son chrono pendant le
-// tour du bot, qui etait alors compte AFK puis exclu
+// To call after any turn change (a player's move, AFK timer, bluff
+// timer, disconnection): makes the bot play if it is its turn, and always
+// starts a fresh timer. Without this, the previous player's timer kept going:
+// a human who played 1 s before the end had their timer expire during the
+// bot's turn, which was then counted AFK and removed
 export function continueTurn(
   ctx: GatewayContext,
   game: InternalGameState,
@@ -41,7 +41,7 @@ export function continueTurn(
   if (next.userId.startsWith("bot_")) {
     scheduleBotTurnIfNeeded(ctx, game, game.id);
   }
-  // Pour un bot, ce chrono sert de filet de securite si son coup ne part pas
+  // For a bot, this timer is a safety net if its move does not go out
   ctx.startTurnTimer(game.id);
 }
 
@@ -54,18 +54,18 @@ export function scheduleBotTurnIfNeeded(
   if (!currentPlayer || !currentPlayer.userId.startsWith("bot_")) return;
   if (gameState.status === GameStatus.FINISHED) return;
 
-  // On retient QUEL bot doit jouer : au declenchement, on verifiera que c'est toujours lui
+  // Remember WHICH bot must play: when it fires, check it is still that one
   const botId = currentPlayer.userId;
 
   const playBotTurn = async () => {
-    // On relit l'etat a jour : il a pu changer pendant le delai de reflexion
+    // Read the current state again: it may have changed during the thinking delay
     const game = ctx.manager.getGame(gameId);
     if (!game || game.status !== GameStatus.IN_PROGRESS) return;
 
     const botPlayer = game.players.find((p) => p.isCurrentTurn);
     if (!botPlayer || botPlayer.userId !== botId) return;
 
-    // Les erreurs du bot ne partent pas chez l'humain : on note juste l'echec
+    // The bot's errors are not sent to the human: just record the failure
     let failed = false;
     const botCtx: GatewayContext = {
       ...ctx,
@@ -120,7 +120,7 @@ export function scheduleBotTurnIfNeeded(
       }
 
       if (!failed) {
-        // Plus qu'une carte : le bot dit UNO (ou l'oublie, une fois sur dix)
+        // One card left: the bot calls UNO (or forgets it, one time in ten)
         const after = ctx.manager.getGame(gameId);
         const me = after?.players.find((p) => p.userId === botId);
         if (
@@ -133,17 +133,17 @@ export function scheduleBotTurnIfNeeded(
         }
         return;
       }
-      // Coup refuse : on pioche a la place
+      // Move refused: draw instead
       failed = false;
     }
 
     await handleDrawCard(botCtx, { gameId });
     if (failed) {
-      console.error(`[bot-turn] ${botId} bloqué dans la partie ${gameId}`);
+      console.error(`[bot-turn] ${botId} stuck in game ${gameId}`);
     }
   };
 
-  // Lance hors d'un handler : une erreur non rattrapee ici tuerait le processus
+  // Started outside a handler: an uncaught error here would kill the process
   setTimeout(() => {
     playBotTurn().catch((err) => {
       ctx.fastify.log.error({ err, botId, gameId }, "Bot turn failed");
@@ -151,27 +151,27 @@ export function scheduleBotTurnIfNeeded(
   }, botDelayMs());
 }
 
-// Delais des reactions hors tour, entre min et min + extra (ms)
+// Delays of out-of-turn reactions, between min and min + extra (ms)
 function randomDelay(min: number, extra: number): number {
   return min + Math.random() * extra;
 }
 
-// Chance qu'un bot voie l'occasion (il n'est pas parfait)
+// Chance that a bot sees the opportunity (it is not perfect)
 const JUMP_IN_CHANCE = 0.5;
 const CATCH_UNO_CHANCE = 0.7;
 
-// Contexte d'un bot pour appeler les handlers : ses erreurs ne partent pas
-// chez l'humain (le coup a pu devenir invalide pendant le delai)
+// Bot context to call the handlers: its errors are not sent
+// to the human (the move may have become invalid during the delay)
 function botContext(ctx: GatewayContext, botId: string): GatewayContext {
   return { ...ctx, userId: botId, sendError: () => {} };
 }
 
-// A appeler apres chaque carte posee : les bots reagissent hors de leur tour,
-// comme un humain. Catch UNO : le joueur qui vient de poser est a 1 carte
-// sans avoir dit UNO. Jump-in : un bot a la meme carte (couleur et valeur)
-// que celle du dessus. Chaque reaction relit l'etat au declenchement, et les
-// handlers verifient tout (fenetre UNO, coup valide) : une occasion passee ne
-// fait rien.
+// To call after each card played: bots react outside their turn,
+// like a human. Catch UNO: the player who just played is at 1 card
+// without calling UNO. Jump-in: a bot has the same card (color and value)
+// as the top one. Each reaction reads the state again when it fires, and the
+// handlers check everything (UNO window, valid move): a missed opportunity
+// does nothing.
 export function scheduleBotReactions(
   ctx: GatewayContext,
   game: InternalGameState,
@@ -183,7 +183,7 @@ export function scheduleBotReactions(
     (p) => p.userId.startsWith("bot_") && !p.disconnected,
   );
 
-  // Catch UNO : avant la fin de la fenetre de 5 s
+  // Catch UNO: before the end of the 5 s window
   const player = game.players.find((p) => p.userId === playerId);
   if (
     game.settings.unoCallout &&
@@ -207,11 +207,11 @@ export function scheduleBotReactions(
     }
   }
 
-  // Jump-in : pas de joker (le moteur demande la meme couleur et valeur)
+  // Jump-in: no wild card (the engine requires the same color and value)
   if (game.settings.jumpIn && !game.lastWildDraw4) {
     const top = game.topCard;
     for (const bot of bots) {
-      if (bot.isCurrentTurn) continue; // son tour normal s'en charge
+      if (bot.isCurrentTurn) continue; // its normal turn handles it
       const copy = bot.hand.find(
         (c) =>
           c.color === top.color && c.value === top.value && c.color !== "wild",
@@ -232,7 +232,7 @@ export function scheduleBotReactions(
           const botCtx = botContext(ctx, bot.userId);
           handlePlayCard(botCtx, { gameId, cardId: copy.id })
             .then(() => {
-              // Plus qu'une carte : il dit UNO (ou l'oublie), comme a son tour
+              // One card left: it calls UNO (or forgets it), like on its turn
               const after = ctx.manager.getGame(gameId);
               const mine = after?.players.find((p) => p.userId === bot.userId);
               if (

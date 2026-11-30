@@ -7,8 +7,11 @@ COPY package*.json ./
 COPY shared/package*.json ./shared/
 COPY frontend/package*.json ./frontend/
 
-# Install only dependencies required by frontend, shared, and root workspace
-RUN npm install --workspace=frontend --workspace=shared --include-workspace-root
+# Install only dependencies required by frontend, shared, and root workspace.
+# Network errors are retried and a failed install gets a second try: a fresh
+# machine builds the 5 images at once and an install failed now and then
+RUN npm install --fetch-retries=5 --workspace=frontend --workspace=shared --include-workspace-root \
+    || npm install --fetch-retries=5 --workspace=frontend --workspace=shared --include-workspace-root
 
 FROM base AS dev
 

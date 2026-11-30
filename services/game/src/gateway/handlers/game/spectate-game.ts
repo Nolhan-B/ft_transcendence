@@ -13,13 +13,13 @@ export function handleSpectateGame(
     return;
   }
 
-  // Un joueur de la partie doit passer par join_game, pas par le mode spectateur
+  // A player of the game must use join_game, not spectator mode
   if (game.players.some((p) => p.userId === ctx.userId)) {
     ctx.sendError(ctx.socket, "You are a player in this game");
     return;
   }
 
-  // Plus d'etats d'une autre partie sur ce socket (ancienne partie, spectateur)
+  // No more states from another game on this socket (old game, spectator)
   leaveOtherGames(ctx, msg.gameId);
 
   if (!ctx.spectators.has(msg.gameId)) {
@@ -27,7 +27,7 @@ export function handleSpectateGame(
   }
   const watchers = ctx.spectators.get(msg.gameId)!;
 
-  // Evite les doublons si le même socket envoie spectate_game deux fois
+  // Avoids duplicates if the same socket sends spectate_game twice
   for (const client of watchers) {
     if (client.socket === ctx.socket) watchers.delete(client);
   }

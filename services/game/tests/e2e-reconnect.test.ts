@@ -12,7 +12,7 @@ import { QueueManager } from "../src/managers/queue.manager.js";
 process.env.BOT_MIN_DELAY_MS = "500";
 process.env.BOT_EXTRA_DELAY_MS = "1000";
 
-// Délai de grâce court pour les tests : doit être défini AVANT de charger le gateway
+// Short grace delay for the tests: must be set BEFORE loading the gateway
 const GRACE_MS = 500;
 process.env.RECONNECT_GRACE_MS = String(GRACE_MS);
 
@@ -100,7 +100,7 @@ async function connectUser(server: Server, userId: string): Promise<WebSocket> {
   const { ws, firstMsg } = await connectWs(server.port, token);
   assert(
     firstMsg.type === "connected",
-    `Doit recevoir connected, a reçu ${JSON.stringify(firstMsg)}`,
+    `Should receive connected, got ${JSON.stringify(firstMsg)}`,
   );
   return ws;
 }
@@ -120,7 +120,7 @@ function waitForMessage(
       if (msg.type === "error" && type !== "error") {
         clearTimeout(timeout);
         ws.off("message", handler);
-        reject(new Error(`Erreur serveur: ${JSON.stringify(msg)}`));
+        reject(new Error(`Server error: ${JSON.stringify(msg)}`));
         return;
       }
       if (msg.type === type) {
@@ -139,7 +139,7 @@ function send(ws: WebSocket, msg: any) {
 
 async function closeWs(ws: WebSocket) {
   ws.close();
-  await sleep(100); // laisse le handler "close" du serveur s'exécuter
+  await sleep(100); // let the server's "close" handler run
 }
 
 async function withServer(fn: (server: Server) => Promise<void>) {
@@ -163,7 +163,7 @@ async function createRoom(ws: WebSocket, maxPlayers: number): Promise<string> {
   return msg.room.code;
 }
 
-// Lance la partie depuis le leader et fait rejoindre tous les sockets humains
+// Start the game from the leader and make all human sockets join
 async function startAndJoin(
   leader: WebSocket,
   roomCode: string,
@@ -173,7 +173,7 @@ async function startAndJoin(
   send(leader, { type: "start_game", roomCode });
   const results = await Promise.all(started);
   const gameId = results[0].gameId;
-  assert(gameId !== undefined, "Doit recevoir un gameId");
+  assert(gameId !== undefined, "Should receive a gameId");
 
   for (const ws of humans) {
     send(ws, { type: "join_game", gameId });
@@ -187,7 +187,7 @@ async function startAndJoin(
 // ============================================================
 
 const tests = [
-  test("reconnect: refresh dans le délai → la partie continue", async () => {
+  test("reconnect: refresh within the delay → the game goes on", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const ws = await connectUser(server, userId);
@@ -196,29 +196,29 @@ const tests = [
       await waitForMessage(ws, "room_updated");
       const gameId = await startAndJoin(ws, roomCode, [ws]);
 
-      // Refresh : on ferme et on revient avant la fin du délai
+      // Refresh: close and come back before the end of the delay
       await closeWs(ws);
       const ws2 = await connectUser(server, userId);
       send(ws2, { type: "join_game", gameId });
       await waitForMessage(ws2, "game_updated");
 
-      // On attend au-delà du délai de grâce
+      // Wait past the grace delay
       await sleep(GRACE_MS + 300);
 
       const game = server.gameManager.getGame(gameId);
-      assert(game !== undefined, "La partie doit toujours exister");
+      assert(game !== undefined, "The game must still exist");
       assert(
         game!.status === GameStatus.IN_PROGRESS,
-        "La partie doit être en cours",
+        "The game must be in progress",
       );
       const me = game!.players.find((p) => p.userId === userId)!;
-      assert(!me.disconnected, "Le joueur ne doit pas être marqué déconnecté");
+      assert(!me.disconnected, "The player must not be marked disconnected");
 
       ws2.close();
     });
   }),
 
-  test("reconnect: après refresh, le joueur peut encore jouer", async () => {
+  test("reconnect: after a refresh, the player can still play", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const ws = await connectUser(server, userId);
@@ -232,7 +232,7 @@ const tests = [
       send(ws2, { type: "join_game", gameId });
       await waitForMessage(ws2, "game_updated");
 
-      // Attendre que ce soit le tour de l'humain
+      // Wait until it is the human's turn
       const game = server.gameManager.getGame(gameId)!;
       for (let i = 0; i < 20; i++) {
         const current = game.players.find((p) => p.isCurrentTurn);
@@ -240,21 +240,21 @@ const tests = [
         await sleep(300);
       }
       const me = game.players.find((p) => p.userId === userId)!;
-      assert(me.isCurrentTurn, "Doit finir par être le tour de l'humain");
+      assert(me.isCurrentTurn, "It must end up being the human's turn");
 
       const before = me.hand.length;
       send(ws2, { type: "draw_card", gameId });
       await waitForMessage(ws2, "game_updated");
       assert(
         me.hand.length === before + 1,
-        "La pioche doit être acceptée après la reconnexion",
+        "The draw must be accepted after the reconnection",
       );
 
       ws2.close();
     });
   }),
 
-  test("reconnect: humain vs bot, l'humain part → partie terminée après le délai", async () => {
+  test("reconnect: human vs bot, the human leaves → game over after the delay", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const ws = await connectUser(server, userId);
@@ -265,22 +265,22 @@ const tests = [
 
       await closeWs(ws);
 
-      // Pendant le délai, la partie existe encore
+      // During the delay, the game still exists
       assert(
         server.gameManager.getGame(gameId) !== undefined,
-        "La partie doit exister pendant le délai de grâce",
+        "The game must exist during the grace delay",
       );
 
       await sleep(GRACE_MS + 300);
 
       assert(
         server.gameManager.getGame(gameId) === undefined,
-        "La partie doit être supprimée après le délai",
+        "The game must be deleted after the delay",
       );
     });
   }),
 
-  test("reconnect: humain + 2 bots, l'humain part → partie terminée", async () => {
+  test("reconnect: human + 2 bots, the human leaves → game over", async () => {
     await withServer(async (server) => {
       const userId = uniqueUserId();
       const ws = await connectUser(server, userId);
@@ -296,12 +296,12 @@ const tests = [
 
       assert(
         server.gameManager.getGame(gameId) === undefined,
-        "Une partie sans humain doit être terminée",
+        "A game without humans must be over",
       );
     });
   }),
 
-  test("reconnect: 1v1 humains, A part → B gagne après le délai", async () => {
+  test("reconnect: 1v1 humans, A leaves → B wins after the delay", async () => {
     await withServer(async (server) => {
       const idA = uniqueUserId();
       const idB = uniqueUserId();
@@ -317,20 +317,20 @@ const tests = [
       const ended = waitForMessage(wsB, "game_ended", GRACE_MS + 3000);
       await closeWs(wsA);
 
-      // Pas de fin immédiate : la partie existe encore juste après le départ
+      // No immediate end: the game still exists right after the leave
       assert(
         server.gameManager.getGame(gameId) !== undefined,
-        "La partie ne doit pas finir immédiatement",
+        "The game must not end immediately",
       );
 
       const msg = await ended;
-      assert(msg.winnerId === idB, `B doit gagner, winnerId = ${msg.winnerId}`);
+      assert(msg.winnerId === idB, `B must win, winnerId = ${msg.winnerId}`);
 
       wsB.close();
     });
   }),
 
-  test("reconnect: 1v1 humains, A revient à temps → pas de fin de partie", async () => {
+  test("reconnect: 1v1 humans, A comes back in time → no game end", async () => {
     await withServer(async (server) => {
       const idA = uniqueUserId();
       const idB = uniqueUserId();
@@ -356,11 +356,11 @@ const tests = [
 
       await sleep(GRACE_MS + 300);
 
-      assert(!endedReceived, "B ne doit pas recevoir game_ended");
+      assert(!endedReceived, "B must not receive game_ended");
       const game = server.gameManager.getGame(gameId);
       assert(
         game?.status === GameStatus.IN_PROGRESS,
-        "La partie doit toujours être en cours",
+        "The game must still be in progress",
       );
 
       wsA2.close();
@@ -368,7 +368,7 @@ const tests = [
     });
   }),
 
-  test("reconnect: B est prévenu du départ de A (player_left)", async () => {
+  test("reconnect: B is told that A left (player_left)", async () => {
     await withServer(async (server) => {
       const idA = uniqueUserId();
       const idB = uniqueUserId();
@@ -383,13 +383,13 @@ const tests = [
       const left = waitForMessage(wsB, "player_left", 2000);
       wsA.close();
       const msg = await left;
-      assert(msg.userId === idA, "player_left doit concerner A");
+      assert(msg.userId === idA, "player_left must be about A");
 
       wsB.close();
     });
   }),
 
-  test("reconnect: le joueur parti avait la main → elle passe au suivant", async () => {
+  test("reconnect: the player who left had the turn → it goes to the next one", async () => {
     await withServer(async (server) => {
       const idA = uniqueUserId();
       const idB = uniqueUserId();
@@ -406,16 +406,16 @@ const tests = [
       const gameId = await startAndJoin(wsA, roomCode, [wsA, wsB]);
       const game = server.gameManager.getGame(gameId)!;
       const a = game.players.find((p) => p.userId === idA)!;
-      assert(a.isCurrentTurn, "A doit avoir la main au départ");
+      assert(a.isCurrentTurn, "A must have the turn at the start");
 
       await closeWs(wsA);
       await sleep(GRACE_MS + 300);
 
-      assert(a.disconnected, "A doit être marqué déconnecté");
-      assert(!a.isCurrentTurn, "A ne doit plus avoir la main");
+      assert(a.disconnected, "A must be marked disconnected");
+      assert(!a.isCurrentTurn, "A must no longer have the turn");
       assert(
         game.status === GameStatus.IN_PROGRESS,
-        "La partie doit continuer (B + bot)",
+        "The game must go on (B + bot)",
       );
 
       wsB.close();
@@ -428,7 +428,7 @@ const tests = [
 // ============================================================
 
 async function run() {
-  // Import dynamique : la variable d'env doit être posée avant le chargement
+  // Dynamic import: the env variable must be set before loading
   gameGateway = (await import("../src/gateway/game.gateway.js")).default;
 
   for (const t of tests) {

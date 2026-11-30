@@ -28,7 +28,7 @@ function assert(condition: boolean, msg: string) {
   if (!condition) throw new Error(msg);
 }
 
-// Helper pour créer des cartes rapidement
+// Helper to create cards quickly
 function card(color: string, value: string, id?: string): Card {
   return {
     id: id ?? `${color}_${value}_${Math.random()}`,
@@ -38,38 +38,38 @@ function card(color: string, value: string, id?: string): Card {
 }
 
 // ============================================================
-// CHOOSE CARD - CAS NORMAL
+// CHOOSE CARD - NORMAL CASE
 // ============================================================
 
-test("chooseCard: retourne null si aucune carte jouable", () => {
+test("chooseCard: returns null if no card is playable", () => {
   const hand: Card[] = [card("blue", "3"), card("green", "9")];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result === null, "Doit retourner null");
+  assert(result === null, "Should return null");
 });
 
-test("chooseCard: retourne une carte jouable (même couleur)", () => {
+test("chooseCard: returns a playable card (same color)", () => {
   const hand: Card[] = [card("red", "3", "r3"), card("blue", "9")];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  assert(result!.id === "r3", "Doit jouer la carte rouge");
+  assert(result !== null, "Should return a card");
+  assert(result!.id === "r3", "Should play the red card");
 });
 
-test("chooseCard: retourne une carte jouable (même valeur)", () => {
+test("chooseCard: returns a playable card (same value)", () => {
   const hand: Card[] = [card("blue", "5", "b5"), card("green", "9")];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  assert(result!.id === "b5", "Doit jouer la carte avec même valeur");
+  assert(result !== null, "Should return a card");
+  assert(result!.id === "b5", "Should play the card with the same value");
 });
 
-test("chooseCard: peut jouer un wild", () => {
+test("chooseCard: can play a wild", () => {
   const hand: Card[] = [card("wild", "wild", "w1")];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner le wild");
-  assert(result!.color === "wild", "Doit être un wild");
+  assert(result !== null, "Should return the wild");
+  assert(result!.color === "wild", "Should be a wild");
 });
 
 test("chooseCard: priorise actions > normales > wilds", () => {
@@ -79,18 +79,18 @@ test("chooseCard: priorise actions > normales > wilds", () => {
     card("wild", "wild", "wild"),
   ];
   const topCard = card("red", "5");
-  // Avec 70% de chance de suivre la priorité, on teste sur 15 runs
-  // Au moins une fois ça devrait suivre la priorité
+  // With a 70% chance to follow the priority, test over 15 runs
+  // At least once it should follow the priority
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  // On vérifie juste que la carte retournée est valide
+  assert(result !== null, "Should return a card");
+  // Just check that the returned card is valid
   assert(
     result!.id === "normal" || result!.id === "action" || result!.id === "wild",
-    "Doit retourner une carte de la main",
+    "Should return a card from the hand",
   );
 });
 
-test("chooseCard: retourne toujours une carte de la main", () => {
+test("chooseCard: always returns a card from the hand", () => {
   const hand: Card[] = [
     card("red", "1", "r1"),
     card("red", "skip", "rs"),
@@ -100,10 +100,10 @@ test("chooseCard: retourne toujours une carte de la main", () => {
   ];
   const topCard = card("red", "7");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
+  assert(result !== null, "Should return a card");
   assert(
     hand.some((c) => c.id === result!.id),
-    "La carte retournée doit être dans la main",
+    "The returned card must be in the hand",
   );
 });
 
@@ -115,67 +115,67 @@ test("chooseCard: pendingDraw > 0 + stacking none → retourne null", () => {
   const hand: Card[] = [card("red", "draw2", "d2"), card("red", "5")];
   const topCard = card("red", "draw2");
   const result = chooseCard(hand, topCard, "red", 2, "none");
-  assert(result === null, "Doit retourner null en stacking none");
+  assert(result === null, "Should return null with stacking none");
 });
 
-test("chooseCard: pendingDraw > 0 + stacking same → stack même carte", () => {
+test("chooseCard: pendingDraw > 0 + stacking same → stacks the same card", () => {
   const hand: Card[] = [card("blue", "draw2", "d2"), card("red", "5")];
   const topCard = card("red", "draw2");
-  // Mock Math.random pour forcer le stack (> 0.05)
+  // Mock Math.random to force the stack (> 0.05)
   const origRandom = Math.random;
   Math.random = () => 0.5;
   const result = chooseCard(hand, topCard, "red", 2, "same");
   Math.random = origRandom;
-  assert(result !== null, "Doit retourner une carte à stacker");
-  assert(result!.value === "draw2", "Doit stacker un draw2");
+  assert(result !== null, "Should return a card to stack");
+  assert(result!.value === "draw2", "Should stack a draw2");
 });
 
-test("chooseCard: pendingDraw > 0 + stacking same → ne stack pas un wild_draw4 sur draw2", () => {
+test("chooseCard: pendingDraw > 0 + stacking same → does not stack a wild_draw4 on a draw2", () => {
   const hand: Card[] = [card("wild", "wild_draw4", "wd"), card("red", "5")];
   const topCard = card("red", "draw2");
   const origRandom = Math.random;
   Math.random = () => 0.5;
   const result = chooseCard(hand, topCard, "red", 2, "same");
   Math.random = origRandom;
-  assert(result === null, "Ne doit pas stacker +4 sur +2 en mode same");
+  assert(result === null, "Must not stack +4 on +2 in same mode");
 });
 
-test("chooseCard: pendingDraw > 0 + stacking all → stack draw2 ou wild_draw4", () => {
+test("chooseCard: pendingDraw > 0 + stacking all → stacks draw2 or wild_draw4", () => {
   const hand: Card[] = [card("wild", "wild_draw4", "wd"), card("red", "5")];
   const topCard = card("red", "draw2");
   const origRandom = Math.random;
   Math.random = () => 0.5;
   const result = chooseCard(hand, topCard, "red", 2, "all");
   Math.random = origRandom;
-  assert(result !== null, "Doit retourner une carte à stacker");
+  assert(result !== null, "Should return a card to stack");
   assert(
     result!.value === "draw2" || result!.value === "wild_draw4",
-    "Doit stacker une carte draw",
+    "Should stack a draw card",
   );
 });
 
-test("chooseCard: pendingDraw > 0 + stacking all → retourne null si rien à stacker", () => {
+test("chooseCard: pendingDraw > 0 + stacking all → returns null if nothing to stack", () => {
   const hand: Card[] = [card("red", "5"), card("blue", "3")];
   const topCard = card("red", "draw2");
   const result = chooseCard(hand, topCard, "red", 2, "all");
-  assert(result === null, "Doit retourner null sans carte stackable");
+  assert(result === null, "Should return null without a stackable card");
 });
 
-test("chooseCard: pendingDraw > 0 + 5% chance de ne pas stacker", () => {
+test("chooseCard: pendingDraw > 0 + 5% chance not to stack", () => {
   const hand: Card[] = [card("blue", "draw2", "d2")];
   const topCard = card("red", "draw2");
   const origRandom = Math.random;
-  Math.random = () => 0.01; // < 0.05 → ne stack pas
+  Math.random = () => 0.01; // < 0.05 → does not stack
   const result = chooseCard(hand, topCard, "red", 2, "same");
   Math.random = origRandom;
-  assert(result === null, "Doit retourner null avec 5% de chance");
+  assert(result === null, "Should return null with a 5% chance");
 });
 
 // ============================================================
 // CHOOSE COLOR
 // ============================================================
 
-test("chooseColor: choisit la couleur la plus présente", () => {
+test("chooseColor: picks the most common color", () => {
   const hand: Card[] = [
     card("red", "1"),
     card("red", "3"),
@@ -184,46 +184,46 @@ test("chooseColor: choisit la couleur la plus présente", () => {
     card("green", "4"),
   ];
   const result = chooseColor(hand);
-  assert(result === "red", `Doit choisir red, a choisi ${result}`);
+  assert(result === "red", `Should pick red, picked ${result}`);
 });
 
-test("chooseColor: fonctionne avec une seule couleur", () => {
+test("chooseColor: works with a single color", () => {
   const hand: Card[] = [card("blue", "1"), card("blue", "3")];
   const result = chooseColor(hand);
-  assert(result === "blue", `Doit choisir blue, a choisi ${result}`);
+  assert(result === "blue", `Should pick blue, picked ${result}`);
 });
 
-test("chooseColor: retourne une couleur valide avec main vide", () => {
+test("chooseColor: returns a valid color with an empty hand", () => {
   const hand: Card[] = [];
   const result = chooseColor(hand);
   const validColors = ["red", "blue", "green", "yellow"];
   assert(
     validColors.includes(result),
-    `Doit retourner une couleur valide, a ${result}`,
+    `Should return a valid color, got ${result}`,
   );
 });
 
-test("chooseColor: retourne une couleur valide avec que des wilds", () => {
+test("chooseColor: returns a valid color with only wilds", () => {
   const hand: Card[] = [card("wild", "wild"), card("wild", "wild_draw4")];
   const result = chooseColor(hand);
   const validColors = ["red", "blue", "green", "yellow"];
   assert(
     validColors.includes(result),
-    `Doit retourner une couleur valide, a ${result}`,
+    `Should return a valid color, got ${result}`,
   );
 });
 
-test("chooseColor: gère les égalités", () => {
+test("chooseColor: handles ties", () => {
   const hand: Card[] = [card("red", "1"), card("blue", "2")];
   const result = chooseColor(hand);
   const validColors = ["red", "blue", "green", "yellow"];
   assert(
     validColors.includes(result),
-    `Doit retourner une couleur valide, a ${result}`,
+    `Should return a valid color, got ${result}`,
   );
 });
 
-test("chooseColor: ignore les wilds dans le comptage", () => {
+test("chooseColor: ignores wilds in the count", () => {
   const hand: Card[] = [
     card("green", "1"),
     card("green", "3"),
@@ -231,146 +231,146 @@ test("chooseColor: ignore les wilds dans le comptage", () => {
     card("wild", "wild_draw4"),
   ];
   const result = chooseColor(hand);
-  assert(result === "green", `Doit choisir green, a choisi ${result}`);
+  assert(result === "green", `Should pick green, picked ${result}`);
 });
 
 // ============================================================
 // SHOULD CHALLENGE BLUFF
 // ============================================================
 
-test("shouldChallengeBluff: retourne un boolean", () => {
+test("shouldChallengeBluff: returns a boolean", () => {
   const hand: Card[] = [card("red", "3"), card("blue", "5")];
   const result = shouldChallengeBluff(hand, "red");
-  assert(typeof result === "boolean", "Doit retourner un boolean");
+  assert(typeof result === "boolean", "Should return a boolean");
 });
 
-test("shouldChallengeBluff: plus de chance de challenge si a des cartes de la couleur", () => {
+test("shouldChallengeBluff: more likely to challenge when holding cards of the color", () => {
   const hand: Card[] = [card("red", "3"), card("red", "5"), card("red", "7")];
   let challengeCount = 0;
   const origRandom = Math.random;
-  // Test avec valeur fixe > 0.3 → devrait challenger
+  // Test with a fixed value > 0.3 → should challenge
   Math.random = () => 0.5;
   const result = shouldChallengeBluff(hand, "red");
   Math.random = origRandom;
   assert(
     result === true,
-    "Doit challenger avec random 0.5 et cartes de la couleur",
+    "Should challenge with random 0.5 and cards of the color",
   );
 });
 
-test("shouldChallengeBluff: moins de chance si pas de cartes de la couleur", () => {
+test("shouldChallengeBluff: less likely without cards of the color", () => {
   const hand: Card[] = [card("blue", "3"), card("green", "5")];
   const origRandom = Math.random;
-  // Test avec valeur 0.5 < 0.7 → ne devrait pas challenger
+  // Test with value 0.5 < 0.7 → should not challenge
   Math.random = () => 0.5;
   const result = shouldChallengeBluff(hand, "red");
   Math.random = origRandom;
   assert(
     result === false,
-    "Ne doit pas challenger avec random 0.5 sans cartes de la couleur",
+    "Must not challenge with random 0.5 without cards of the color",
   );
 });
 
-test("shouldChallengeBluff: challenge avec random élevé même sans cartes", () => {
+test("shouldChallengeBluff: challenges with a high random even without cards", () => {
   const hand: Card[] = [card("blue", "3")];
   const origRandom = Math.random;
-  Math.random = () => 0.9; // > 0.7 → challenge quand même
+  Math.random = () => 0.9; // > 0.7 → challenges anyway
   const result = shouldChallengeBluff(hand, "red");
   Math.random = origRandom;
-  assert(result === true, "Doit challenger avec random 0.9");
+  assert(result === true, "Should challenge with random 0.9");
 });
 
-test("shouldChallengeBluff: pas de challenge avec random bas et cartes de la couleur", () => {
+test("shouldChallengeBluff: no challenge with a low random and cards of the color", () => {
   const hand: Card[] = [card("red", "3")];
   const origRandom = Math.random;
-  Math.random = () => 0.1; // < 0.3 → ne challenge pas
+  Math.random = () => 0.1; // < 0.3 → does not challenge
   const result = shouldChallengeBluff(hand, "red");
   Math.random = origRandom;
-  assert(result === false, "Ne doit pas challenger avec random 0.1");
+  assert(result === false, "Must not challenge with random 0.1");
 });
 
 // ============================================================
 // SHOULD CALL UNO
 // ============================================================
 
-test("shouldCallUno: false si plus d'une carte", () => {
+test("shouldCallUno: false with more than one card", () => {
   const hand: Card[] = [card("red", "3"), card("blue", "5")];
   const result = shouldCallUno(hand);
-  assert(result === false, "Doit retourner false avec 2 cartes");
+  assert(result === false, "Should return false with 2 cards");
 });
 
-test("shouldCallUno: false si main vide", () => {
+test("shouldCallUno: false with an empty hand", () => {
   const hand: Card[] = [];
   const result = shouldCallUno(hand);
-  assert(result === false, "Doit retourner false avec 0 cartes");
+  assert(result === false, "Should return false with 0 cards");
 });
 
-test("shouldCallUno: true la plupart du temps avec 1 carte", () => {
+test("shouldCallUno: true most of the time with 1 card", () => {
   const hand: Card[] = [card("red", "3")];
   const origRandom = Math.random;
   Math.random = () => 0.5; // > 0.1 → call uno
   const result = shouldCallUno(hand);
   Math.random = origRandom;
-  assert(result === true, "Doit retourner true avec random 0.5");
+  assert(result === true, "Should return true with random 0.5");
 });
 
-test("shouldCallUno: 10% de chance d'oublier", () => {
+test("shouldCallUno: 10% chance to forget", () => {
   const hand: Card[] = [card("red", "3")];
   const origRandom = Math.random;
   Math.random = () => 0.05; // < 0.1 → oublie
   const result = shouldCallUno(hand);
   Math.random = origRandom;
-  assert(result === false, "Doit oublier avec random 0.05");
+  assert(result === false, "Should forget with random 0.05");
 });
 
-test("shouldCallUno: false avec 3 cartes", () => {
+test("shouldCallUno: false with 3 cards", () => {
   const hand: Card[] = [
     card("red", "1"),
     card("blue", "2"),
     card("green", "3"),
   ];
   const result = shouldCallUno(hand);
-  assert(result === false, "Doit retourner false avec 3 cartes");
+  assert(result === false, "Should return false with 3 cards");
 });
 
 // ============================================================
 // CHOOSE SWAP TARGET
 // ============================================================
 
-test("chooseSwapTarget: cible le joueur avec le moins de cartes", () => {
+test("chooseSwapTarget: targets the player with the fewest cards", () => {
   const players = [
     { userId: "bot_alice", handCount: 5 },
     { userId: "player1", handCount: 2 },
     { userId: "player2", handCount: 7 },
   ];
   const result = chooseSwapTarget(players, "bot_alice");
-  assert(result === "player1", `Doit cibler player1, a ciblé ${result}`);
+  assert(result === "player1", `Should target player1, targeted ${result}`);
 });
 
-test("chooseSwapTarget: ne se cible jamais lui-même", () => {
+test("chooseSwapTarget: never targets itself", () => {
   const players = [
     { userId: "bot_alice", handCount: 1 },
     { userId: "player1", handCount: 5 },
     { userId: "player2", handCount: 3 },
   ];
   const result = chooseSwapTarget(players, "bot_alice");
-  assert(result !== "bot_alice", "Ne doit pas se cibler soi-même");
+  assert(result !== "bot_alice", "Must not target itself");
   assert(
     result === "player2",
-    `Doit cibler player2 (3 cartes), a ciblé ${result}`,
+    `Should target player2 (3 cards), targeted ${result}`,
   );
 });
 
-test("chooseSwapTarget: fonctionne avec 2 joueurs", () => {
+test("chooseSwapTarget: works with 2 players", () => {
   const players = [
     { userId: "bot_alice", handCount: 4 },
     { userId: "player1", handCount: 6 },
   ];
   const result = chooseSwapTarget(players, "bot_alice");
-  assert(result === "player1", `Doit cibler player1, a ciblé ${result}`);
+  assert(result === "player1", `Should target player1, targeted ${result}`);
 });
 
-test("chooseSwapTarget: gère les égalités (prend le premier)", () => {
+test("chooseSwapTarget: handles ties (takes the first one)", () => {
   const players = [
     { userId: "bot_alice", handCount: 5 },
     { userId: "player1", handCount: 3 },
@@ -379,11 +379,11 @@ test("chooseSwapTarget: gère les égalités (prend le premier)", () => {
   const result = chooseSwapTarget(players, "bot_alice");
   assert(
     result === "player1" || result === "player2",
-    `Doit cibler un joueur avec 3 cartes, a ciblé ${result}`,
+    `Should target a player with 3 cards, targeted ${result}`,
   );
 });
 
-test("chooseSwapTarget: cible bien la plus petite main même si le bot a moins", () => {
+test("chooseSwapTarget: targets the smallest hand even if the bot has fewer", () => {
   const players = [
     { userId: "bot_alice", handCount: 1 },
     { userId: "player1", handCount: 10 },
@@ -393,15 +393,15 @@ test("chooseSwapTarget: cible bien la plus petite main même si le bot a moins",
   const result = chooseSwapTarget(players, "bot_alice");
   assert(
     result === "player2",
-    `Doit cibler player2 (2 cartes), a ciblé ${result}`,
+    `Should target player2 (2 cards), targeted ${result}`,
   );
 });
 
 // ============================================================
-// CHOOSE CARD - CAS LIMITES
+// CHOOSE CARD - EDGE CASES
 // ============================================================
 
-test("chooseCard: main avec une seule carte jouable", () => {
+test("chooseCard: hand with a single playable card", () => {
   const hand: Card[] = [
     card("blue", "3"),
     card("green", "9"),
@@ -409,11 +409,11 @@ test("chooseCard: main avec une seule carte jouable", () => {
   ];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  assert(result!.id === "r7", "Doit jouer la seule carte jouable");
+  assert(result !== null, "Should return a card");
+  assert(result!.id === "r7", "Should play the only playable card");
 });
 
-test("chooseCard: toutes les cartes sont jouables", () => {
+test("chooseCard: all the cards are playable", () => {
   const hand: Card[] = [
     card("red", "1"),
     card("red", "skip"),
@@ -421,27 +421,27 @@ test("chooseCard: toutes les cartes sont jouables", () => {
   ];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  assert(result!.color === "red", "La carte jouée doit être rouge");
+  assert(result !== null, "Should return a card");
+  assert(result!.color === "red", "The played card must be red");
 });
 
-test("chooseCard: wild_draw4 est jouable quand rien d'autre ne va", () => {
+test("chooseCard: wild_draw4 is playable when nothing else fits", () => {
   const hand: Card[] = [card("blue", "3"), card("wild", "wild_draw4", "wd")];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result !== null, "Doit retourner une carte");
-  assert(result!.id === "wd", "Doit jouer le wild_draw4");
+  assert(result !== null, "Should return a card");
+  assert(result!.id === "wd", "Should play the wild_draw4");
 });
 
-test("chooseCard: main vide retourne null", () => {
+test("chooseCard: empty hand returns null", () => {
   const hand: Card[] = [];
   const topCard = card("red", "5");
   const result = chooseCard(hand, topCard, "red", 0, "none");
-  assert(result === null, "Doit retourner null avec main vide");
+  assert(result === null, "Should return null with an empty hand");
 });
 
 // ============================================================
-// RÉSULTATS
+// RESULTS
 // ============================================================
 
 console.log(`\n=== ${passed} passed, ${failed} failed ===`);

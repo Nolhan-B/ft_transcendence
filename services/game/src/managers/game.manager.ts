@@ -24,7 +24,7 @@ export class GameManager {
     return this.games.get(gameId);
   }
 
-  // Parties en cours, pour la liste des parties a regarder (spectateur)
+  // Running games, for the list of games to watch (spectator)
   listLiveGames(): InternalGameState[] {
     return [...this.games.values()].filter(
       (game) => game.status === GameStatus.IN_PROGRESS,
@@ -52,7 +52,7 @@ export class GameManager {
     return actualisedGameState;
   }
 
-  // auto : pioche forcee par le chrono du tour (AFK)
+  // auto: draw forced by the turn timer (AFK)
   drawCard(
     gameId: string,
     playerId: string,

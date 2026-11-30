@@ -87,6 +87,11 @@ model Match {
   players   String[]
   ranking   String[]
   winnerId  String
+  // Usernames at the time of the game, in the order of players (bots included:
+  // they have no account, and a deleted account keeps a name this way)
+  playerNames String[] @default([])
+  // Ranked game: [{ userId, oldElo, newElo }]; empty in classic
+  eloChanges  Json     @default("[]")
   chatLog   Json     @default("[]")
   moveLog   Json     @default("[]")
   startedAt DateTime @default(now())

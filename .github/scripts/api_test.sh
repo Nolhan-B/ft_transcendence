@@ -11,24 +11,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Exécute une requête SQL et renvoie le résultat brut (sans en-tête)
+# Runs an SQL query and returns the raw result (no header)
 db() {
   docker compose exec -T postgres psql -U transcendence_user -d transcendence_db -tAc "$1"
 }
 
 echo "=== 1. Health checks ==="
 for svc in auth user game chat; do
-  echo -n "Vérification $svc... "
+  echo -n "Checking $svc... "
   status=$(curl -k -s -o /dev/null -w "%{http_code}" "$BASE_URL/api/$svc/health" || true)
   if [ "$status" != "200" ]; then
-    echo "Échec (code HTTP $status)"
+    echo "Failed (HTTP code $status)"
     exit 1
   fi
   echo "OK (200)"
 done
 
 echo ""
-echo "=== 2. Création des comptes (Alice & Bob) ==="
+echo "=== 2. Creating the accounts (Alice & Bob) ==="
 SUFFIX="$(date +%s)$((RANDOM % 100))"
 ALICE_EMAIL="alice_${SUFFIX}@test.com"
 BOB_EMAIL="bob_${SUFFIX}@test.com"
@@ -50,10 +50,10 @@ ALICE_TOKEN=$(cookie_of "$WORKDIR/alice.headers")
 ALICE_ID=$(node -e "console.log(JSON.parse(process.argv[1]).user?.id || '')" "$ALICE_RES")
 
 if [ -z "$ALICE_TOKEN" ] || [ -z "$ALICE_ID" ]; then
-  echo "Échec de l'inscription pour Alice: $ALICE_RES"
+  echo "Signup failed for Alice: $ALICE_RES"
   exit 1
 fi
-echo "Alice créée (ID: $ALICE_ID)"
+echo "Alice created (ID: $ALICE_ID)"
 
 # Signup Bob
 BOB_RES=$(curl -k -s -D "$WORKDIR/bob.headers" -X POST "$BASE_URL/api/auth/signup" \
@@ -64,22 +64,22 @@ BOB_TOKEN=$(cookie_of "$WORKDIR/bob.headers")
 BOB_ID=$(node -e "console.log(JSON.parse(process.argv[1]).user?.id || '')" "$BOB_RES")
 
 if [ -z "$BOB_TOKEN" ] || [ -z "$BOB_ID" ]; then
-  echo "Échec de l'inscription pour Bob: $BOB_RES"
+  echo "Signup failed for Bob: $BOB_RES"
   exit 1
 fi
-echo "Bob créé (ID: $BOB_ID)"
+echo "Bob created (ID: $BOB_ID)"
 
 echo ""
-echo "=== 3. Recherche d'un utilisateur par pseudo ==="
+echo "=== 3. Looking up a user by username ==="
 
-# Alice cherche Bob par son pseudo
-echo "Alice cherche Bob par son pseudo..."
+# Alice looks up Bob by his username
+echo "Alice looks up Bob by his username..."
 LOOKUP_STATUS=$(curl -k -s -o "$WORKDIR/lookup.json" -w "%{http_code}" \
   "$BASE_URL/api/user/users/by-username/$BOB_USERNAME" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 
 if [ "$LOOKUP_STATUS" -ne 200 ]; then
-  echo "Échec de la recherche par pseudo (code HTTP $LOOKUP_STATUS)"
+  echo "Lookup by username failed (HTTP code $LOOKUP_STATUS)"
   cat "$WORKDIR/lookup.json"
   exit 1
 fi
@@ -89,14 +89,14 @@ LOOKUP_ID=$(node -e "console.log(JSON.parse(process.argv[1]).id || '')" "$LOOKUP
 LOOKUP_USERNAME=$(node -e "console.log(JSON.parse(process.argv[1]).username || '')" "$LOOKUP_RES")
 
 if [ "$LOOKUP_ID" != "$BOB_ID" ] || [ "$LOOKUP_USERNAME" != "$BOB_USERNAME" ]; then
-  echo "La recherche ne renvoie pas Bob"
-  echo "Réponse reçue : $LOOKUP_RES"
+  echo "The lookup does not return Bob"
+  echo "Response received: $LOOKUP_RES"
   exit 1
 fi
-echo "Bob retrouvé par son pseudo (ID: $LOOKUP_ID)"
+echo "Bob found by his username (ID: $LOOKUP_ID)"
 
-# La réponse ne doit contenir que le profil public
-echo "Vérification que seuls les champs publics sont renvoyés..."
+# The response must only hold the public profile
+echo "Checking that only public fields are returned..."
 PRIVATE_FIELDS=$(node -e "
   const res = JSON.parse(process.argv[1]);
   const forbidden = ['email', 'password', 'passwordHash', 'twoFactorSecret'];
@@ -104,52 +104,52 @@ PRIVATE_FIELDS=$(node -e "
 " "$LOOKUP_RES")
 
 if [ -n "$PRIVATE_FIELDS" ]; then
-  echo "La recherche expose des champs privés : $PRIVATE_FIELDS"
+  echo "The lookup exposes private fields: $PRIVATE_FIELDS"
   exit 1
 fi
-echo "Seuls les champs publics sont renvoyés"
+echo "Only public fields are returned"
 
-# Un pseudo inexistant renvoie 404
-echo "Recherche d'un pseudo inexistant..."
+# An unknown username returns 404
+echo "Looking up an unknown username..."
 UNKNOWN_STATUS=$(curl -k -s -o /dev/null -w "%{http_code}" \
   "$BASE_URL/api/user/users/by-username/personne_${SUFFIX}" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 
 if [ "$UNKNOWN_STATUS" -ne 404 ]; then
-  echo "Un pseudo inexistant doit renvoyer 404 (code HTTP $UNKNOWN_STATUS)"
+  echo "An unknown username must return 404 (HTTP code $UNKNOWN_STATUS)"
   exit 1
 fi
-echo "Pseudo inexistant : 404"
+echo "Unknown username: 404"
 
-# Sans authentification, la route est refusée
-echo "Recherche sans être connecté..."
+# Without authentication, the route is refused
+echo "Lookup without being logged in..."
 NOAUTH_STATUS=$(curl -k -s -o /dev/null -w "%{http_code}" \
   "$BASE_URL/api/user/users/by-username/$BOB_USERNAME")
 
 if [ "$NOAUTH_STATUS" -ne 401 ]; then
-  echo "Sans authentification, la route doit renvoyer 401 (code HTTP $NOAUTH_STATUS)"
+  echo "Without authentication, the route must return 401 (HTTP code $NOAUTH_STATUS)"
   exit 1
 fi
-echo "Sans authentification : 401"
+echo "Without authentication: 401"
 
-# La recherche est sensible à la casse
-echo "Recherche avec une casse différente..."
+# Lookup with a different letter case
+echo "Lookup with a different letter case..."
 UPPER_USERNAME=$(echo "$BOB_USERNAME" | tr '[:lower:]' '[:upper:]')
 CASE_STATUS=$(curl -k -s -o "$WORKDIR/case.json" -w "%{http_code}" \
   "$BASE_URL/api/user/users/by-username/$UPPER_USERNAME" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 CASE_ID=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1])).id || '')" "$WORKDIR/case.json")
 
-# Les pseudos sont uniques sans tenir compte de la casse (audit F-17) :
-# "BOB" trouve "bob"
+# Usernames are unique regardless of case (audit F-17):
+# "BOB" finds "bob"
 if [ "$CASE_STATUS" -ne 200 ] || [ "$CASE_ID" != "$BOB_ID" ]; then
-  echo "La recherche doit ignorer la casse et trouver Bob (code HTTP $CASE_STATUS)"
+  echo "The lookup must ignore case and find Bob (HTTP code $CASE_STATUS)"
   exit 1
 fi
-echo "Casse différente : Bob trouvé"
+echo "Different case: Bob found"
 
 echo ""
-echo "=== 4. Activation de la 2FA ==="
+echo "=== 4. Enabling 2FA ==="
 CAROL_EMAIL="carol_${SUFFIX}@test.com"
 
 CAROL_RES=$(curl -k -s -D "$WORKDIR/carol.headers" -X POST "$BASE_URL/api/auth/signup" \
@@ -160,10 +160,10 @@ CAROL_TOKEN=$(cookie_of "$WORKDIR/carol.headers")
 CAROL_ID=$(node -e "console.log(JSON.parse(process.argv[1]).user?.id || '')" "$CAROL_RES")
 
 if [ -z "$CAROL_TOKEN" ] || [ -z "$CAROL_ID" ]; then
-  echo "Échec de l'inscription pour Carol: $CAROL_RES"
+  echo "Signup failed for Carol: $CAROL_RES"
   exit 1
 fi
-echo "Carol créée (ID: $CAROL_ID)"
+echo "Carol created (ID: $CAROL_ID)"
 
 carol_secret() {
   db "SELECT \"twoFactorSecret\" FROM \"User\" WHERE id = '$CAROL_ID';"
@@ -175,95 +175,95 @@ enable_2fa() {
     -H "Authorization: Bearer $CAROL_TOKEN"
 }
 
-# Première activation : un secret en attente est créé, la 2FA n'est pas encore active
-echo "Carol demande l'activation de la 2FA..."
+# First activation: a pending secret is created, 2FA is not active yet
+echo "Carol asks to enable 2FA..."
 STATUS=$(enable_2fa)
 if [ "$STATUS" -ne 200 ]; then
-  echo "Échec de l'activation (code HTTP $STATUS)"
+  echo "Activation failed (HTTP code $STATUS)"
   cat "$WORKDIR/enable.json"
   exit 1
 fi
 if ! node -e "process.exit(JSON.parse(require('fs').readFileSync(process.argv[1])).qrCode ? 0 : 1)" "$WORKDIR/enable.json"; then
-  echo "La réponse doit contenir un qrCode"
+  echo "The response must hold a qrCode"
   exit 1
 fi
 SECRET_1=$(carol_secret)
 ENABLED=$(db "SELECT \"twoFactorSecretEnabled\" FROM \"User\" WHERE id = '$CAROL_ID';")
 if [ -z "$SECRET_1" ]; then
-  echo "Un secret doit être enregistré"
+  echo "A secret must be saved"
   exit 1
 fi
 if [ "$ENABLED" != "f" ]; then
-  echo "La 2FA ne doit pas être active avant confirmation (twoFactorSecretEnabled = $ENABLED)"
+  echo "2FA must not be active before confirmation (twoFactorSecretEnabled = $ENABLED)"
   exit 1
 fi
-echo "Secret en attente créé, 2FA pas encore active"
+echo "Pending secret created, 2FA not active yet"
 
-# Tant que la 2FA n'est pas confirmée, redemander un QR code est autorisé
-echo "Carol redemande un QR code avant de confirmer..."
+# As long as 2FA is not confirmed, asking for a QR code again is allowed
+echo "Carol asks for a QR code again before confirming..."
 STATUS=$(enable_2fa)
 if [ "$STATUS" -ne 200 ]; then
-  echo "Redemander un QR code avant confirmation doit être autorisé (code HTTP $STATUS)"
+  echo "Asking for a QR code again before confirmation must be allowed (HTTP code $STATUS)"
   exit 1
 fi
 SECRET_2=$(carol_secret)
 if [ "$SECRET_2" = "$SECRET_1" ]; then
-  echo "Un nouveau secret doit être généré tant que la 2FA n'est pas confirmée"
+  echo "A new secret must be generated as long as 2FA is not confirmed"
   exit 1
 fi
-echo "Nouveau secret généré (2FA pas encore confirmée)"
+echo "New secret generated (2FA not confirmed yet)"
 
-# On simule une 2FA confirmée
+# Simulate a confirmed 2FA
 db "UPDATE \"User\" SET \"twoFactorSecretEnabled\" = true WHERE id = '$CAROL_ID';" >/dev/null
 
-# Une fois la 2FA active, une nouvelle activation est refusée et le secret ne bouge pas
-echo "Carol (2FA active) redemande l'activation..."
+# Once 2FA is active, a new activation is refused and the secret does not change
+echo "Carol (2FA active) asks to enable it again..."
 STATUS=$(enable_2fa)
 if [ "$STATUS" -ne 409 ]; then
-  echo "Réactiver une 2FA déjà active doit renvoyer 409 (code HTTP $STATUS)"
+  echo "Enabling an already active 2FA again must return 409 (HTTP code $STATUS)"
   cat "$WORKDIR/enable.json"
   exit 1
 fi
 SECRET_3=$(carol_secret)
 if [ "$SECRET_3" != "$SECRET_2" ]; then
-  echo "Le secret d'une 2FA active ne doit jamais être remplacé"
+  echo "The secret of an active 2FA must never be replaced"
   exit 1
 fi
-echo "Réactivation refusée (409), secret inchangé"
+echo "Re-activation refused (409), secret unchanged"
 
-# Plusieurs appels d'affilée ne changent rien non plus
-echo "Appels répétés sur une 2FA active..."
+# Several calls in a row do not change anything either
+echo "Repeated calls on an active 2FA..."
 for i in 1 2 3; do
   STATUS=$(enable_2fa)
   if [ "$STATUS" -ne 409 ]; then
-    echo "Appel $i : doit renvoyer 409 (code HTTP $STATUS)"
+    echo "Call $i: must return 409 (HTTP code $STATUS)"
     exit 1
   fi
 done
 if [ "$(carol_secret)" != "$SECRET_2" ]; then
-  echo "Le secret a changé après des appels répétés"
+  echo "The secret changed after repeated calls"
   exit 1
 fi
-echo "Appels répétés : toujours 409, secret inchangé"
+echo "Repeated calls: always 409, secret unchanged"
 
-# Sans authentification, la route est refusée
+# Without authentication, the route is refused
 STATUS=$(curl -k -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/api/auth/2fa/enable")
 if [ "$STATUS" -ne 401 ]; then
-  echo "Sans authentification, la route doit renvoyer 401 (code HTTP $STATUS)"
+  echo "Without authentication, the route must return 401 (HTTP code $STATUS)"
   exit 1
 fi
-echo "Sans authentification : 401"
+echo "Without authentication: 401"
 
 echo ""
 echo "=== 5. Leaderboard ==="
 
-# Lit un champ d'un JSON : json <fichier> <expression JS sur r>
+# Reads a field of a JSON file: json <file> <JS expression on r>
 json() {
   node -e "const r = JSON.parse(require('fs').readFileSync(process.argv[1])); console.log($2)" "$1"
 }
 
 lb_get() {
-  # lb_get <chemin> <token|""> : écrit la réponse dans $WORKDIR/lb.json et renvoie le code HTTP
+  # lb_get <path> <token|"">: writes the response to $WORKDIR/lb.json and returns the HTTP code
   if [ -n "$2" ]; then
     curl -k -s -o "$WORKDIR/lb.json" -w "%{http_code}" "$BASE_URL/api/user$1" \
       -H "Authorization: Bearer $2"
@@ -278,149 +278,149 @@ fail() {
   exit 1
 }
 
-# Alice et Bob passent tout en haut du classement
+# Alice and Bob go to the very top of the leaderboard
 db "UPDATE \"User\" SET elo = 999999 WHERE id = '$ALICE_ID';" >/dev/null
 db "UPDATE \"User\" SET elo = 999998 WHERE id = '$BOB_ID';" >/dev/null
 
-echo "Top 10 par défaut..."
-[ "$(lb_get /leaderboard "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard doit renvoyer 200"
+echo "Default top 10..."
+[ "$(lb_get /leaderboard "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard must return 200"
 COUNT=$(json "$WORKDIR/lb.json" "r.leaderboard.length")
-[ "$COUNT" -ge 2 ] && [ "$COUNT" -le 10 ] || fail "Le classement doit contenir entre 2 et 10 joueurs, en a $COUNT"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].id")" = "$ALICE_ID" ] || fail "Alice doit être 1re"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].rank")" = "1" ] || fail "Alice doit avoir le rang 1"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].id")" = "$BOB_ID" ] || fail "Bob doit être 2e"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].rank")" = "2" ] || fail "Bob doit avoir le rang 2"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].elo")" = "999999" ] || fail "L'ELO d'Alice doit être renvoyé"
-echo "Alice 1re, Bob 2e"
+[ "$COUNT" -ge 2 ] && [ "$COUNT" -le 10 ] || fail "The leaderboard must hold between 2 and 10 players, has $COUNT"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].id")" = "$ALICE_ID" ] || fail "Alice must be 1st"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].rank")" = "1" ] || fail "Alice must have rank 1"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].id")" = "$BOB_ID" ] || fail "Bob must be 2nd"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].rank")" = "2" ] || fail "Bob must have rank 2"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].elo")" = "999999" ] || fail "Alice's ELO must be returned"
+echo "Alice 1st, Bob 2nd"
 
-echo "Classement trié par ELO décroissant..."
+echo "Leaderboard sorted by ELO, highest first..."
 SORTED=$(json "$WORKDIR/lb.json" "r.leaderboard.every((e, i, a) => i === 0 || a[i - 1].elo >= e.elo)")
-[ "$SORTED" = "true" ] || fail "Le classement doit être trié par ELO décroissant"
-echo "Tri correct"
+[ "$SORTED" = "true" ] || fail "The leaderboard must be sorted by ELO, highest first"
+echo "Sort is correct"
 
-echo "Seuls les champs publics sont renvoyés..."
+echo "Only public fields are returned..."
 LEAK=$(json "$WORKDIR/lb.json" "r.leaderboard.some((e) => ['email', 'password', 'passwordHash', 'twoFactorSecret'].some((f) => f in e))")
-[ "$LEAK" = "false" ] || fail "Le classement expose des champs privés"
-echo "Aucun champ privé"
+[ "$LEAK" = "false" ] || fail "The leaderboard exposes private fields"
+echo "No private field"
 
-echo "Paramètre limit..."
-[ "$(lb_get "/leaderboard?limit=1" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=1 doit renvoyer 200"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "1" ] || fail "limit=1 doit renvoyer 1 joueur"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].id")" = "$ALICE_ID" ] || fail "limit=1 doit renvoyer Alice"
+echo "limit parameter..."
+[ "$(lb_get "/leaderboard?limit=1" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=1 must return 200"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "1" ] || fail "limit=1 must return 1 player"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].id")" = "$ALICE_ID" ] || fail "limit=1 must return Alice"
 
-[ "$(lb_get "/leaderboard?limit=2.5" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=2.5 doit être accepté (arrondi à 2)"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "2" ] || fail "limit=2.5 doit renvoyer 2 joueurs"
+[ "$(lb_get "/leaderboard?limit=2.5" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=2.5 must be accepted (rounded to 2)"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "2" ] || fail "limit=2.5 must return 2 players"
 
-[ "$(lb_get "/leaderboard?limit=abc" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=abc doit retomber sur la valeur par défaut"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length <= 10")" = "true" ] || fail "limit=abc doit renvoyer au plus 10 joueurs"
+[ "$(lb_get "/leaderboard?limit=abc" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=abc must fall back to the default value"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length <= 10")" = "true" ] || fail "limit=abc must return at most 10 players"
 
-[ "$(lb_get "/leaderboard?limit=-5" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=-5 doit être accepté (ramené à 1)"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "1" ] || fail "limit=-5 doit renvoyer 1 joueur"
+[ "$(lb_get "/leaderboard?limit=-5" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=-5 must be accepted (raised to 1)"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length")" = "1" ] || fail "limit=-5 must return 1 player"
 
-[ "$(lb_get "/leaderboard?limit=100000" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=100000 doit être accepté (plafonné à 100)"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length <= 100")" = "true" ] || fail "limit doit être plafonné à 100"
-echo "limit : 1, décimal, texte, négatif et énorme gérés"
+[ "$(lb_get "/leaderboard?limit=100000" "$ALICE_TOKEN")" -eq 200 ] || fail "limit=100000 must be accepted (capped at 100)"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard.length <= 100")" = "true" ] || fail "limit must be capped at 100"
+echo "limit: 1, decimal, text, negative and huge handled"
 
-echo "Rang du joueur connecté..."
-[ "$(lb_get /leaderboard/me "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me doit renvoyer 200"
-[ "$(json "$WORKDIR/lb.json" "r.rank")" = "1" ] || fail "Alice doit être 1re dans /me"
-[ "$(json "$WORKDIR/lb.json" "r.id")" = "$ALICE_ID" ] || fail "/me doit renvoyer Alice"
-[ "$(json "$WORKDIR/lb.json" "'email' in r")" = "false" ] || fail "/me ne doit pas exposer l'email"
+echo "Rank of the logged-in player..."
+[ "$(lb_get /leaderboard/me "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me must return 200"
+[ "$(json "$WORKDIR/lb.json" "r.rank")" = "1" ] || fail "Alice must be 1st in /me"
+[ "$(json "$WORKDIR/lb.json" "r.id")" = "$ALICE_ID" ] || fail "/me must return Alice"
+[ "$(json "$WORKDIR/lb.json" "'email' in r")" = "false" ] || fail "/me must not expose the email"
 
-[ "$(lb_get /leaderboard/me "$BOB_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me doit renvoyer 200 pour Bob"
-[ "$(json "$WORKDIR/lb.json" "r.rank")" = "2" ] || fail "Bob doit être 2e dans /me"
-echo "Alice rang 1, Bob rang 2"
+[ "$(lb_get /leaderboard/me "$BOB_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me must return 200 for Bob"
+[ "$(json "$WORKDIR/lb.json" "r.rank")" = "2" ] || fail "Bob must be 2nd in /me"
+echo "Alice rank 1, Bob rank 2"
 
-echo "Rang d'un joueur hors du top..."
-[ "$(lb_get /leaderboard/me "$CAROL_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me doit renvoyer 200 pour Carol"
+echo "Rank of a player outside the top..."
+[ "$(lb_get /leaderboard/me "$CAROL_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me must return 200 for Carol"
 CAROL_RANK=$(json "$WORKDIR/lb.json" "r.rank")
 CAROL_ELO=$(json "$WORKDIR/lb.json" "r.elo")
 BETTER=$(db "SELECT COUNT(*) FROM \"User\" WHERE elo > $CAROL_ELO;" | tr -d '[:space:]')
-[ "$CAROL_RANK" = "$((BETTER + 1))" ] || fail "Le rang de Carol doit valoir 1 + le nombre de joueurs mieux classés ($((BETTER + 1))), vaut $CAROL_RANK"
-[ "$CAROL_RANK" -gt 2 ] || fail "Carol doit être derrière Alice et Bob"
-echo "Carol rang $CAROL_RANK, cohérent avec la base"
+[ "$CAROL_RANK" = "$((BETTER + 1))" ] || fail "Carol's rank must be 1 + the number of better-ranked players ($((BETTER + 1))), is $CAROL_RANK"
+[ "$CAROL_RANK" -gt 2 ] || fail "Carol must be behind Alice and Bob"
+echo "Carol rank $CAROL_RANK, matches the database"
 
-echo "Égalité entre Alice et Bob..."
+echo "Tie between Alice and Bob..."
 db "UPDATE \"User\" SET elo = 999999 WHERE id = '$BOB_ID';" >/dev/null
-[ "$(lb_get /leaderboard "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard doit renvoyer 200"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].rank")" = "1" ] || fail "En cas d'égalité, le 1er doit avoir le rang 1"
-[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].rank")" = "1" ] || fail "En cas d'égalité, le 2e doit aussi avoir le rang 1"
+[ "$(lb_get /leaderboard "$ALICE_TOKEN")" -eq 200 ] || fail "GET /leaderboard must return 200"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[0].rank")" = "1" ] || fail "On a tie, the 1st must have rank 1"
+[ "$(json "$WORKDIR/lb.json" "r.leaderboard[1].rank")" = "1" ] || fail "On a tie, the 2nd must also have rank 1"
 THIRD_RANK=$(json "$WORKDIR/lb.json" "r.leaderboard[2] ? r.leaderboard[2].rank : 3")
-[ "$THIRD_RANK" = "3" ] || fail "Après deux ex aequo au rang 1, le suivant doit être 3e, est $THIRD_RANK"
+[ "$THIRD_RANK" = "3" ] || fail "After two tied at rank 1, the next one must be 3rd, is $THIRD_RANK"
 FIRST_TWO=$(json "$WORKDIR/lb.json" "r.leaderboard.slice(0, 2).map((e) => e.id).sort().join(',')")
 EXPECTED=$(printf '%s\n%s\n' "$ALICE_ID" "$BOB_ID" | sort | paste -sd, -)
-[ "$FIRST_TWO" = "$EXPECTED" ] || fail "Alice et Bob doivent occuper les deux premières places"
+[ "$FIRST_TWO" = "$EXPECTED" ] || fail "Alice and Bob must hold the first two places"
 
-[ "$(lb_get /leaderboard/me "$BOB_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me doit renvoyer 200 pour Bob"
-[ "$(json "$WORKDIR/lb.json" "r.rank")" = "1" ] || fail "Bob ex aequo doit avoir le rang 1 dans /me"
-echo "Ex aequo au rang 1, le suivant au rang 3"
+[ "$(lb_get /leaderboard/me "$BOB_TOKEN")" -eq 200 ] || fail "GET /leaderboard/me must return 200 for Bob"
+[ "$(json "$WORKDIR/lb.json" "r.rank")" = "1" ] || fail "Bob, tied, must have rank 1 in /me"
+echo "Tied at rank 1, the next one at rank 3"
 
-echo "Ordre stable entre deux appels..."
+echo "Stable order between two calls..."
 lb_get /leaderboard "$ALICE_TOKEN" >/dev/null
 ORDER_1=$(json "$WORKDIR/lb.json" "r.leaderboard.map((e) => e.id).join(',')")
 lb_get /leaderboard "$ALICE_TOKEN" >/dev/null
 ORDER_2=$(json "$WORKDIR/lb.json" "r.leaderboard.map((e) => e.id).join(',')")
-[ "$ORDER_1" = "$ORDER_2" ] || fail "L'ordre du classement doit être le même d'un appel à l'autre"
-echo "Ordre stable"
+[ "$ORDER_1" = "$ORDER_2" ] || fail "The leaderboard order must be the same from one call to the next"
+echo "Stable order"
 
-echo "Sans authentification..."
-[ "$(lb_get /leaderboard "")" -eq 401 ] || fail "GET /leaderboard sans auth doit renvoyer 401"
-[ "$(lb_get /leaderboard/me "")" -eq 401 ] || fail "GET /leaderboard/me sans auth doit renvoyer 401"
-echo "Sans authentification : 401"
+echo "Without authentication..."
+[ "$(lb_get /leaderboard "")" -eq 401 ] || fail "GET /leaderboard without auth must return 401"
+[ "$(lb_get /leaderboard/me "")" -eq 401 ] || fail "GET /leaderboard/me without auth must return 401"
+echo "Without authentication: 401"
 
 echo ""
-echo "=== 6. Workflow d'amitié ==="
+echo "=== 6. Friendship workflow ==="
 
-# Alice envoie une demande à Bob, avec l'id trouvé par la recherche
-echo "Alice envoie une demande à Bob (id trouvé par son pseudo)..."
+# Alice sends a request to Bob, with the id found by the lookup
+echo "Alice sends a request to Bob (id found by his username)..."
 curl -k -fsSL -X POST "$BASE_URL/api/user/friends/request/$LOOKUP_ID" \
   -H "Authorization: Bearer $ALICE_TOKEN" > /dev/null
 
-# Bob consulte les demandes reçues
-echo "Bob consulte ses demandes reçues..."
+# Bob checks the requests he received
+echo "Bob checks the requests he received..."
 BOB_RECEIVED=$(curl -k -fsSL "$BASE_URL/api/user/friends/requests/received" \
   -H "Authorization: Bearer $BOB_TOKEN")
 
 if ! echo "$BOB_RECEIVED" | grep -q "$ALICE_ID"; then
-  echo "La demande d'Alice n'apparaît pas chez Bob"
-  echo "Réponse reçue : $BOB_RECEIVED"
+  echo "Alice's request does not show up for Bob"
+  echo "Response received: $BOB_RECEIVED"
   exit 1
 fi
 
-# Bob accepte la demande
-echo "Bob accepte la demande d'Alice (ID: $ALICE_ID)..."
+# Bob accepts the request
+echo "Bob accepts Alice's request (ID: $ALICE_ID)..."
 curl -k -fsSL -X POST "$BASE_URL/api/user/friends/accept/$ALICE_ID" \
   -H "Authorization: Bearer $BOB_TOKEN" > /dev/null
 
-# Vérification mutuelle de la liste d'amis
-echo "Vérification des listes d'amis..."
+# Check both friend lists
+echo "Checking the friend lists..."
 ALICE_FRIENDS=$(curl -k -fsSL "$BASE_URL/api/user/friends" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 BOB_FRIENDS=$(curl -k -fsSL "$BASE_URL/api/user/friends" \
   -H "Authorization: Bearer $BOB_TOKEN")
 
 if echo "$ALICE_FRIENDS" | grep -q "$BOB_ID" && echo "$BOB_FRIENDS" | grep -q "$ALICE_ID"; then
-  echo "Alice et Bob sont bien amis"
+  echo "Alice and Bob are friends"
 else
-  echo "Échec de la validation de la liste d'amis"
-  echo "Amis d'Alice: $ALICE_FRIENDS"
-  echo "Amis de Bob: $BOB_FRIENDS"
+  echo "Friend list check failed"
+  echo "Alice's friends: $ALICE_FRIENDS"
+  echo "Bob's friends: $BOB_FRIENDS"
   exit 1
 fi
 
-# Alice supprime Bob
-echo "Alice supprime Bob de ses amis..."
+# Alice removes Bob
+echo "Alice removes Bob from her friends..."
 curl -k -fsSL -X DELETE "$BASE_URL/api/user/friends/$BOB_ID" \
   -H "Authorization: Bearer $ALICE_TOKEN" > /dev/null
 
-# Vérification de la suppression
-echo "Vérification de la suppression..."
+# Check the removal
+echo "Checking the removal..."
 ALICE_FRIENDS_AFTER=$(curl -k -fsSL "$BASE_URL/api/user/friends" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 
 if echo "$ALICE_FRIENDS_AFTER" | grep -q "$BOB_ID"; then
-  echo "Bob est toujours dans la liste d'amis d'Alice après suppression"
-  echo "Amis d'Alice: $ALICE_FRIENDS_AFTER"
+  echo "Bob is still in Alice's friend list after removal"
+  echo "Alice's friends: $ALICE_FRIENDS_AFTER"
   exit 1
 fi
 
@@ -433,16 +433,16 @@ curl -k -fsSL -X POST "$BASE_URL/api/user/friends/request/$BOB_ID" \
 curl -k -fsSL -X POST "$BASE_URL/api/user/friends/accept/$ALICE_ID" \
   -H "Authorization: Bearer $BOB_TOKEN" > /dev/null
 
-echo "GET match history pour Alice..."
+echo "GET match history for Alice..."
 HISTORY_STATUS=$(curl -k -s -o "$WORKDIR/history.json" -w "%{http_code}" \
   "$BASE_URL/api/game/games/history" \
   -H "Authorization: Bearer $ALICE_TOKEN")
 
 if [ "$HISTORY_STATUS" -ne 200 ]; then
-  echo "Échec du match history (code HTTP $HISTORY_STATUS)"
+  echo "Match history failed (HTTP code $HISTORY_STATUS)"
   exit 1
 fi
 echo "Match history OK (200)"
 
 echo ""
-echo "Tous les tests d'API sont validés !"
+echo "All API tests passed!"

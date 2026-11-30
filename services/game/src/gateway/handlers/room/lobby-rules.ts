@@ -2,15 +2,15 @@ import { GameStatus } from "shared";
 import { GatewayContext } from "../../types.js";
 import { toRoomInfo } from "../../utils.js";
 
-// Un joueur est dans une seule chose a la fois : une room, la file ranked, ou
-// une partie. Rejoindre une room ou la file quitte l'autre ; une partie en
-// cours bloque tout le reste.
+// A player is in only one thing at a time: a room, the ranked queue, or
+// a game. Joining a room or the queue leaves the other one; a running
+// game blocks everything else.
 
-// Il joue une partie en cours : il n'en est pas exclu et un de ses sockets la
-// suit. Le site rejoint la partie active dans chaque onglet ouvert, donc un
-// joueur qui a le site ouvert est bien vu en partie. Une partie quittee depuis
-// moins que le delai de reconnexion ne bloque pas : il est sur le point d'en
-// etre exclu.
+// They play a running game: they are not removed from it and one of their sockets
+// follows it. The site joins the active game in every open tab, so a
+// player with the site open is seen in the game. A game left less than
+// the reconnection delay ago does not block: they are about to be
+// removed from it.
 export function isPlayingAGame(ctx: GatewayContext, userId = ctx.userId) {
   for (const [gameId, clients] of ctx.rooms) {
     const game = ctx.manager.getGame(gameId);
@@ -22,8 +22,8 @@ export function isPlayingAGame(ctx: GatewayContext, userId = ctx.userId) {
   return false;
 }
 
-// Retire le joueur de la room : tous ses onglets recoivent room_left, les
-// autres joueurs la room a jour. La room disparait s'il n'y reste aucun humain.
+// Removes the player from the room: all their tabs get room_left, the
+// other players the updated room. The room is deleted if no human is left.
 export function leaveRoomFully(ctx: GatewayContext, roomCode: string): void {
   ctx.roomManager.leaveRoom(roomCode, ctx.userId);
   const sockets = ctx.roomSockets.get(roomCode);
@@ -46,7 +46,7 @@ export function leaveRoomFully(ctx: GatewayContext, roomCode: string): void {
   }
 }
 
-// Quitte toutes les rooms du joueur sauf keepCode
+// Leaves all the player's rooms except keepCode
 export function leaveOtherRooms(ctx: GatewayContext, keepCode?: string): void {
   for (const room of ctx.roomManager.listRooms()) {
     if (room.code === keepCode) continue;
@@ -55,7 +55,7 @@ export function leaveOtherRooms(ctx: GatewayContext, keepCode?: string): void {
   }
 }
 
-// Quitte la file ranked, en le disant au socket qui agit
+// Leaves the ranked queue, telling the acting socket
 export function leaveQueueIfQueued(ctx: GatewayContext): void {
   if (ctx.queueManager.leave(ctx.userId))
     ctx.socket.send(JSON.stringify({ type: "queue_left" }));

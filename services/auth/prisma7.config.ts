@@ -3,7 +3,7 @@ import process from "node:process";
 import { defineConfig } from "prisma/config";
 
 function getDatabaseUrl(): string {
-  // 1. Variable d'environnement explicite (prioritaire)
+  // 1. Explicit environment variable (takes priority)
   if (process.env["DATABASE_URL"]) {
     return process.env["DATABASE_URL"];
   }
@@ -15,7 +15,7 @@ function getDatabaseUrl(): string {
     );
     return url;
   }
-  // 3. Reconstruction depuis le mot de passe
+  // 3. Rebuild from the password
   if (fs.existsSync("/run/secrets/db_password")) {
     const password = encodeURIComponent(
       fs.readFileSync("/run/secrets/db_password", "utf-8").trim(),

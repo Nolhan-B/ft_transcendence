@@ -19,7 +19,7 @@ export function handleCallUno(
     return;
   }
 
-  // UNO ne compte que si le joueur est vraiment dans la fenêtre pour le dire
+  // UNO only counts if the player is really in the window to call it
   const key = unoKey(game.id, ctx.userId);
   if (!ctx.unoTimers.has(key)) {
     ctx.sendError(ctx.socket, "Nothing to call");

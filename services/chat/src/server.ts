@@ -109,7 +109,7 @@ fastify.register(jwt, {
   trusted: (_request, decoded) =>
     isSessionCurrent(fastify.prisma, decoded as SessionPayload),
 });
-// Trames bornees : un message fait 2000 caracteres au plus (audit F-22)
+// Bounded frames: a message is 2000 characters at most (audit F-22)
 fastify.register(websocket, { options: { maxPayload: 16 * 1024 } });
 fastify.register(prismaPlugin);
 fastify.register(messageHistoryRoutes);
@@ -272,7 +272,7 @@ fastify.register(async function (fastify) {
     })();
 
     socket.on("message", (rawMessage: Buffer) => {
-      // Filet de securite : aucune erreur d'un message ne doit tuer le service
+      // Safety net: no error from a message must kill the service
       handleMessage(rawMessage).catch((err) => {
         fastify.log.error({ err, userId }, "Chat message handler failed");
         if (socket.readyState === 1)
@@ -304,8 +304,8 @@ fastify.register(async function (fastify) {
         return;
       }
 
-      // JSON valide mais pas un objet (null, tableau, nombre...) : avant ce
-      // test, "null" faisait planter tout le service (audit F-01)
+      // Valid JSON but not an object (null, array, number...): before this
+      // check, "null" crashed the whole service (audit F-01)
       if (
         parsed === null ||
         typeof parsed !== "object" ||
@@ -391,8 +391,8 @@ fastify.register(async function (fastify) {
           return;
         }
 
-        // Messages directs entre amis seulement : l'interface ne propose le
-        // chat qu'aux amis, le serveur doit l'imposer aussi (audit F-11)
+        // Direct messages between friends only: the UI only offers
+        // chat to friends, the server must enforce it too (audit F-11)
         const friendship = await fastify.prisma.friendship.findFirst({
           where: {
             status: "accepted",
@@ -476,8 +476,8 @@ fastify.register(async function (fastify) {
   });
 });
 
-// Derniere ligne de defense : une erreur oubliee est journalisee au lieu
-// d'arreter le service (audit F-01)
+// Last line of defense: a missed error is logged instead
+// of stopping the service (audit F-01)
 process.on("unhandledRejection", (reason) => {
   fastify.log.error({ reason }, "Unhandled promise rejection");
 });

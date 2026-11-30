@@ -37,10 +37,10 @@ export function setupMetrics(fastify: FastifyInstance, serviceName: string) {
       status_code: reply.statusCode.toString(),
     };
 
-    // 1. Incrément du compteur de requêtes
+    // 1. Increment the request counter
     httpRequestCounter.inc(labels);
 
-    // 2. Enregistrement de la durée dans l'histogramme (converti en secondes)
+    // 2. Record the duration in the histogram (converted to seconds)
     const durationInSeconds = reply.elapsedTime / 1000;
     httpRequestDuration.observe(labels, durationInSeconds);
   });

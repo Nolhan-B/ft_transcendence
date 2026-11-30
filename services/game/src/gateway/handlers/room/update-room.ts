@@ -15,7 +15,7 @@ export function handleUpdateRoom(
     ctx.sendError(ctx.socket, "Only the leader can update settings");
     return;
   }
-  // msg.settings est deja valide par validateMessage
+  // msg.settings is already checked by validateMessage
   ctx.roomManager.updateSettings(
     msg.roomCode,
     ctx.userId,

@@ -1,7 +1,7 @@
 import type { QueueEntry } from "../engine/matchmaking.js";
 
 export class QueueManager {
-  private queue: Map<string, QueueEntry> = new Map(); // clé : userId
+  private queue: Map<string, QueueEntry> = new Map(); // key: userId
 
   join(entry: QueueEntry): boolean {
     if (this.queue.has(entry.userId)) return false;
