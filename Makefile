@@ -132,18 +132,28 @@ $(SSL_CRT):
 	chmod 644 $(SSL_CRT)
 	$(ECHO) "$(GREEN)✓ $(SSL_CRT)$(RESET)"
 
+# Postgres reads db_password only when its volume is first created: when
+# secrets/db_password.txt changes later, the services get "P1000
+# Authentication failed". So before starting everything, postgres is started
+# alone and the password of the database user is set back to the secret.
+# Local connections inside the container need no password. $(1) is the
+# compose command (prod or dev). One line on purpose (GNU Make 3.81).
+DB_SYNC = $(1) up -d --wait postgres && printf '%s\n' "ALTER USER CURRENT_USER PASSWORD :'pw';" | $(1) exec -T postgres psql -q -v ON_ERROR_STOP=1 -v pw="$$(cat secrets/db_password.txt)" -U $(DB_USER) -d $(DB_NAME) && $(ECHO) "$(GREEN)✓ database password synced with secrets/db_password.txt$(RESET)"
+
 # Build the Docker images
 build: install
 	$(COMPOSE) build
 
 # Build and start the whole project in the background
 up: install
+	$(call DB_SYNC,$(COMPOSE))
 	$(COMPOSE) up -d --build
 	$(ECHO) "$(GREEN)✓ Application : https://localhost:$$(sed -n 's/^HTTPS_PORT=//p' .env | tail -n 1 | grep . || echo 8443)$(RESET)"
 
 # Development: hot reload (Vite dev server, tsx watch), sources mounted.
 # Never on a shared machine: it exposes the source code (audit F-02)
 dev: install
+	$(call DB_SYNC,$(COMPOSE_DEV))
 	$(COMPOSE_DEV) up -d --build
 	$(ECHO) "$(YELLOW)⚠ Development mode (hot reload): never on a shared machine$(RESET)"
 

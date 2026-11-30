@@ -26,7 +26,10 @@ function Leaderboard() {
     const res = await fetch("/api/user/leaderboard/me", {
       credentials: "include",
     });
-    if (!res.ok) return; // 401 (not logged in) or 404: show nothing
+    if (!res.ok) {
+      setMyRank(null); // 401 (not logged in) or 404: show nothing
+      return;
+    }
     setMyRank(await res.json());
   }
 
@@ -86,17 +89,20 @@ function Leaderboard() {
                 <td>{leader.elo}</td>
               </tr>
             ))}
-          {myRank && leaderboard[leaderboard.length - 1]?.rank && (
-            <tr className="bg-base-200">
-              <th>{myRank.rank}</th>
-              <td>
-                <Link to="/profile" className="link link-hover font-semibold">
-                  You
-                </Link>
-              </td>
-              <td>{myRank.elo}</td>
-            </tr>
-          )}
+          {/* Only show the extra "You" row when the user is outside the top list */}
+          {!error &&
+            myRank &&
+            !leaderboard.some((leader) => leader.id === myRank.id) && (
+              <tr className="bg-base-200">
+                <th>{myRank.rank}</th>
+                <td>
+                  <Link to="/profile" className="link link-hover font-semibold">
+                    You
+                  </Link>
+                </td>
+                <td>{myRank.elo}</td>
+              </tr>
+            )}
         </tbody>
       </table>
     </div>
