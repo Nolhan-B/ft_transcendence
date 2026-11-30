@@ -43,14 +43,18 @@ NODE_MAJOR = 22
 # Service whose logs "make log" shows: make log SERVICE=auth
 SERVICE ?=
 
-# Make seed default password for generated test users
-PASSWORD = password123
+# Default password of the debug users created by `make seed` and
+# `make seed-leaderboard` (development only): make seed PASSWORD=<value>
+PASSWORD ?= password123
+
+# Sources of the shared package: shared/dist is rebuilt when one changes
+SHARED_SRC := $(shell find shared/src shared/prisma -type f -not -path '*/generated/*' 2>/dev/null) shared/package.json shared/tsconfig.json
 
 # **************************************************************************** #
 #                                   .PHONY                                     #
 # **************************************************************************** #
 
-.PHONY: all install build up dev down logs log ps clean fclean re lint lint-fix test seed seed-leaderboard passwords help
+.PHONY: all install deps build up dev down logs log ps clean fclean re lint lint-fix test seed seed-leaderboard passwords help
 
 .DEFAULT_GOAL := all
 
@@ -64,6 +68,7 @@ help:
 	$(ECHO) ""
 	$(ECHO) "  $(CYAN)make$(RESET) / $(CYAN)make all$(RESET)   install (.env, secrets, certificate) and build the images (nothing is started)"
 	$(ECHO) "  $(CYAN)make install$(RESET)        create what is missing: .env, secrets and TLS certificate (nothing is overwritten)"
+	$(ECHO) "  $(CYAN)make deps$(RESET)           install the npm dependencies and build the shared package (needed by lint and tests)"
 	$(ECHO) "  $(CYAN)make build$(RESET)          build the Docker images"
 	$(ECHO) "  $(CYAN)make up$(RESET)             build and start the whole project in the background (production)"
 	$(ECHO) "  $(CYAN)make dev$(RESET)            same, in development mode (hot reload; never on a shared machine)"
@@ -75,8 +80,8 @@ help:
 	$(ECHO) "  $(CYAN)make lint$(RESET)           ESLint and Prettier check (Node $(NODE_MAJOR).x needed)"
 	$(ECHO) "  $(CYAN)make lint-fix$(RESET)       ESLint --fix and Prettier --write on the whole project"
 	$(ECHO) "  $(CYAN)make test$(RESET)           start the project, then run all the tests"
-	$(ECHO) "  $(CYAN)make seed PASSWORD=<value>$(RESET)  insert three debug users (alice, bob, charlie)"
-	$(ECHO) "  $(CYAN)make seed-leaderboard PASSWORD=<value>$(RESET)  insert 10 ranked users for the leaderboard"
+	$(ECHO) "  $(CYAN)make seed$(RESET)           start the project, insert three debug users (alice, bob, charlie); PASSWORD=<value> to change their password"
+	$(ECHO) "  $(CYAN)make seed-leaderboard$(RESET) start the project, insert 10 ranked users for the leaderboard; PASSWORD=<value> as well"
 	$(ECHO) "  $(CYAN)make clean$(RESET)          stop the project (same as down)"
 	$(ECHO) "  $(CYAN)make fclean$(RESET)         stop the project, delete its volumes (database included) and the certificate"
 	$(ECHO) "  $(CYAN)make re$(RESET)             fclean, then all"
@@ -132,6 +137,22 @@ $(SSL_CRT):
 	chmod 644 $(SSL_CRT)
 	$(ECHO) "$(GREEN)✓ $(SSL_CRT)$(RESET)"
 
+# npm dependencies of the host: lint and the tests run outside Docker.
+# npm ci runs again only when package-lock.json changes.
+node_modules/.package-lock.json: package-lock.json
+	$(NODE_CHECK)
+	npm ci
+	$(ECHO) "$(GREEN)✓ npm dependencies installed$(RESET)"
+
+# The tests import the compiled shared package (shared/dist): rebuilt only
+# when its sources change. touch: tsc may leave an unchanged file untouched.
+shared/dist/index.js: node_modules/.package-lock.json $(SHARED_SRC)
+	npm run build -w shared
+	touch $@
+	$(ECHO) "$(GREEN)✓ shared package built$(RESET)"
+
+deps: shared/dist/index.js
+
 # Postgres reads db_password only when its volume is first created: when
 # secrets/db_password.txt changes later, the services get "P1000
 # Authentication failed". So before starting everything, postgres is started
@@ -165,7 +186,7 @@ logs:
 
 # Logs of one service, named by the SERVICE argument
 log:
-	@test -n "$(SERVICE)" || { $(ECHO) "$(RED)✗ Service manquant : make log SERVICE=<nom>$(RESET)"; $(ECHO) "Services : $$($(COMPOSE) config --services | tr '\n' ' ')"; exit 1; }
+	@test -n "$(SERVICE)" || { $(ECHO) "$(RED)✗ Missing service: make log SERVICE=<name>$(RESET)"; $(ECHO) "Services : $$($(COMPOSE) config --services | tr '\n' ' ')"; exit 1; }
 	$(COMPOSE) logs -f --tail=100 $(SERVICE)
 
 ps:
@@ -179,34 +200,36 @@ passwords: $(SECRETS)
 	$(ECHO) "$(YELLOW)Prometheus$(RESET)  $(GATEWAY_URL)/prometheus/  user admin, password $$(cat secrets/prometheus_password.txt)"
 	$(ECHO) "$(YELLOW)Adminer$(RESET)     $(GATEWAY_URL)/adminer/     server postgres, user $(DB_USER), password $$(cat secrets/db_password.txt), database $(DB_NAME)"
 
-# Shell code that stops when node is missing or is not the expected version.
+# Shell code that stops when node is missing, and only warns when it is not
+# the expected version (lint and tests also pass on Node 20).
 # Written on ONE line on purpose: macOS ships GNU Make 3.81, which ignores
 # .ONESHELL, so every recipe line is run in its own shell. A multi-line if/fi
 # would be split across shells and fail with "unexpected end of file".
-NODE_CHECK = command -v node >/dev/null 2>&1 || { $(ECHO) "$(RED)✗ node is required (version $(NODE_MAJOR).x)$(RESET)"; exit 1; }; major=$$(node -p 'process.versions.node.split(".")[0]'); [ "$$major" = "$(NODE_MAJOR)" ] || { $(ECHO) "$(RED)✗ Node $(NODE_MAJOR).x is required, found version: $$(node --version)$(RESET)"; exit 1; }
+NODE_CHECK = command -v node >/dev/null 2>&1 || { $(ECHO) "$(RED)✗ node is required (version $(NODE_MAJOR).x)$(RESET)"; exit 1; }; major=$$(node -p 'process.versions.node.split(".")[0]'); [ "$$major" = "$(NODE_MAJOR)" ] || $(ECHO) "$(YELLOW)⚠ Node $(NODE_MAJOR).x is expected, found version: $$(node --version)$(RESET)"
 
 # Static checks (ESLint, Prettier)
-lint:
+lint: node_modules/.package-lock.json
 	$(NODE_CHECK)
 	npm run lint
 
 # Same checks, but the files are rewritten: ESLint fixes what it can, Prettier formats everything
-lint-fix:
+lint-fix: node_modules/.package-lock.json
 	$(NODE_CHECK)
 	npx eslint . --fix
 	npx prettier --write .
 	$(ECHO) "$(GREEN)✓ lint applied to the whole project$(RESET)"
 
 # Needs the running project (API, WebSocket and end-to-end tests)
-test: up
+test: up deps
+	$(NODE_CHECK)
 	npm run test-all
 
 # Insert three debug users through the real /signup route, so the password is
 # hashed by the service itself: no SQL and no hash to keep in sync.
 # 409 means the user already exists, so the rule can be run again safely.
-# The password is not stored in this file: make seed PASSWORD=<value>
-seed:
-	@test -n "$(PASSWORD)" || { $(ECHO) "$(RED)✗ Mot de passe manquant : make seed PASSWORD=<valeur>$(RESET)"; exit 1; }
+# Starts the project first: the users are created inside the running services.
+seed: up
+	@test -n "$(PASSWORD)" || { $(ECHO) "$(RED)✗ Missing password: make seed PASSWORD=<value>$(RESET)"; exit 1; }
 	$(COMPOSE) exec -T -e SEED_PASSWORD='$(PASSWORD)' auth node --input-type=module -e 'for (const name of ["alice", "bob", "charlie"]) { const res = await fetch("http://127.0.0.1:3001/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: name + "@example.com", username: name, password: process.env.SEED_PASSWORD }) }); if (res.status !== 201 && res.status !== 409) { console.error(name, res.status, await res.text()); process.exit(1); } console.log(name, res.status === 201 ? "created" : "already exists"); }'
 	$(COMPOSE) exec -T -e PGPASSWORD="$$(cat secrets/db_password.txt)" postgres psql -U $(DB_USER) -d $(DB_NAME) -v ON_ERROR_STOP=1 -q -c "DELETE FROM \"DirectMessage\" WHERE (\"senderId\", \"receiverId\") IN (SELECT a.id, b.id FROM \"User\" a, \"User\" b WHERE a.username = 'alice' AND b.username = 'bob') OR (\"senderId\", \"receiverId\") IN (SELECT b.id, a.id FROM \"User\" a, \"User\" b WHERE a.username = 'alice' AND b.username = 'bob'); INSERT INTO \"DirectMessage\" (id, \"senderId\", \"receiverId\", content, \"messageType\", delivered, \"createdAt\") SELECT v.id::uuid, sender.id, receiver.id, v.content, 'text', true, now() - v.ago FROM (VALUES ('11111111-1111-4111-8111-111111111101', 'alice', 'bob', 'Hey Bob! Ready for a game?', interval '20 minutes'), ('11111111-1111-4111-8111-111111111102', 'bob', 'alice', 'Always. Give me 2 minutes', interval '18 minutes'), ('11111111-1111-4111-8111-111111111103', 'alice', 'bob', 'I will destroy you with a +4', interval '16 minutes'), ('11111111-1111-4111-8111-111111111104', 'bob', 'alice', 'Bold words for someone with 3 cards left', interval '14 minutes'), ('11111111-1111-4111-8111-111111111105', 'alice', 'bob', 'UNO!', interval '12 minutes'), ('11111111-1111-4111-8111-111111111106', 'bob', 'alice', 'Not so fast, I still have a skip', interval '10 minutes'), ('11111111-1111-4111-8111-111111111107', 'alice', 'bob', 'You are bluffing, I can feel it', interval '8 minutes'), ('11111111-1111-4111-8111-111111111108', 'bob', 'alice', 'Maybe. Draw four and find out', interval '6 minutes'), ('11111111-1111-4111-8111-111111111109', 'alice', 'bob', 'Okay okay, rematch after this one', interval '4 minutes'), ('11111111-1111-4111-8111-111111111110', 'bob', 'alice', 'Deal. Loser buys the coffee', interval '2 minutes')) AS v(id, sender, receiver, content, ago) JOIN \"User\" sender ON sender.username = v.sender JOIN \"User\" receiver ON receiver.username = v.receiver;"
 	$(ECHO) "$(GREEN)✓ Debug users ready: alice, bob, charlie$(RESET)"
@@ -218,8 +241,8 @@ seed:
 # Idempotent: users already present are skipped, and elo is simply overwritten.
 # The 10 ranked users end up between 1050 and 1500 elo; Alice has 992, so with a
 # top 10 she is never shown and fetchMyRank() must fetch her line separately.
-seed-leaderboard:
-	@test -n "$(PASSWORD)" || { $(ECHO) "$(RED)✗ Mot de passe manquant : make seed-leaderboard PASSWORD=<valeur>$(RESET)"; exit 1; }
+seed-leaderboard: up
+	@test -n "$(PASSWORD)" || { $(ECHO) "$(RED)✗ Missing password: make seed-leaderboard PASSWORD=<value>$(RESET)"; exit 1; }
 	$(COMPOSE) exec -T -e SEED_PASSWORD='$(PASSWORD)' auth node --input-type=module -e 'const names = ["ranked01", "ranked02", "ranked03", "ranked04", "ranked05", "ranked06", "ranked07", "ranked08", "ranked09", "ranked10", "alice"]; for (const name of names) { const res = await fetch("http://127.0.0.1:3001/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: name + "@example.com", username: name, password: process.env.SEED_PASSWORD }) }); if (res.status !== 201 && res.status !== 409) { console.error(name, res.status, await res.text()); process.exit(1); } console.log(name, res.status === 201 ? "created" : "already exists"); }'
 	$(COMPOSE) exec -T -e PGPASSWORD="$$(cat secrets/db_password.txt)" postgres psql -U $(DB_USER) -d $(DB_NAME) -v ON_ERROR_STOP=1 -q -c "UPDATE \"User\" SET elo = v.elo FROM (VALUES ('ranked01', 1500), ('ranked02', 1420), ('ranked03', 1350), ('ranked04', 1290), ('ranked05', 1230), ('ranked06', 1180), ('ranked07', 1140), ('ranked08', 1100), ('ranked09', 1070), ('ranked10', 1050), ('alice', 992)) AS v(username, elo) WHERE \"User\".username = v.username;"
 	$(ECHO) "$(GREEN)✓ 10 ranked users ready: ranked01..ranked10 (1500 → 1050 elo)$(RESET)"
