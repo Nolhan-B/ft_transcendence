@@ -1,40 +1,40 @@
 {
-  // `tsc` ne sert qu'à VÉRIFIER les types (script "build" : `tsc && vite build`).
-  // Vite fait la vraie compilation, d'où `noEmit` : tsc n'écrit aucun fichier.
+  // `tsc` is only used to CHECK the types ("build" script: `tsc && vite build`).
+  // Vite does the real build, hence `noEmit`: tsc writes no file.
   "compilerOptions": {
-    // Version de JavaScript visée : Chrome stable la gère nativement (exigence du sujet).
+    // Target JavaScript version: stable Chrome supports it natively (subject requirement).
     "target": "ES2020",
-    // Sémantique moderne des champs de classe (valeur standard des templates Vite).
+    // Modern class field semantics (standard value of the Vite templates).
     "useDefineForClassFields": true,
-    // Types disponibles : DOM = document, fetch, WebSocket, localStorage...
-    // DOM.Iterable = boucler sur les NodeList.
+    // Available types: DOM = document, fetch, WebSocket, localStorage...
+    // DOM.Iterable = looping over NodeLists.
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
-    // Garde les import/export modernes (Vite attend de l'ESM).
+    // Keeps modern import/export (Vite expects ESM).
     "module": "ESNext",
-    // Ne vérifie pas les types des librairies : build plus rapide, moins d'erreurs hors de notre code.
+    // Does not check library types: faster build, fewer errors outside our code.
     "skipLibCheck": true,
 
-    // Comment TS retrouve un `import` : imite Vite (pas besoin d'écrire `.js` dans les imports).
+    // How TS resolves an `import`: like Vite (no need to write `.js` in imports).
     "moduleResolution": "bundler",
-    // Autorise `import "./x.ts"`. Pas indispensable pour l'instant.
+    // Allows `import "./x.ts"`. Not needed for now.
     "allowImportingTsExtensions": true,
-    // Autorise `import data from "./data.json"`. Pas indispensable pour l'instant.
+    // Allows `import data from "./data.json"`. Not needed for now.
     "resolveJsonModule": true,
-    // Interdit ce qui ne marche pas fichier par fichier : nécessaire car Vite compile chaque fichier séparément.
+    // Forbids what does not work file by file: needed because Vite compiles each file separately.
     "isolatedModules": true,
-    // tsc n'écrit rien : il vérifie seulement.
+    // tsc writes nothing: it only checks.
     "noEmit": true,
-    // Gère le JSX sans `import React` dans chaque fichier.
+    // Handles JSX without `import React` in every file.
     "jsx": "react-jsx",
 
-    // Active toutes les vérifications strictes (null, `any` implicite...). Cohérent avec le lint de la CI.
+    // Turns on all strict checks (null, implicit `any`...). Consistent with the CI lint.
     "strict": true,
-    // Erreur si une variable ou un paramètre n'est pas utilisé. Discutable : le lint le signale déjà en warning.
+    // Error if a variable or a parameter is unused. Debatable: the lint already reports it as a warning.
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    // Interdit un `case` qui tombe dans le suivant (bug classique).
+    // Forbids a `case` that falls through to the next one (classic bug).
     "noFallthroughCasesInSwitch": true
   },
-  // Fichiers vérifiés : le code et la config Vite.
+  // Checked files: the code and the Vite config.
   "include": ["src", "vite.config.ts"]
 }

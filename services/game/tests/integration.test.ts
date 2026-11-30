@@ -1,7 +1,7 @@
 import process from "node:process";
 import WebSocket from "ws";
 
-// Accepte le certificat SSL auto-signé pour fetch et ws en local / CI
+// Accept the self-signed SSL certificate for fetch and ws locally / CI
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
 const API = process.env.API_URL || "https://localhost:8443/api";
@@ -177,7 +177,7 @@ async function playFullGame(
     let playableCard;
 
     if (state.pendingDrawCount > 0) {
-      // Stacking actif : seules les cartes draw sont jouables
+      // Stacking on: only draw cards can be played
       playableCard = me.hand.find(
         (c: any) => c.value === "draw2" || c.value === "wild_draw4",
       );
@@ -922,7 +922,7 @@ await test("two games can run simultaneously", async () => {
 
 //   log("Waiting for AFK timeouts (~60s)...");
 
-//   // Personne joue → 3 timers de 20s avant que la game finisse
+//   // Nobody plays → 3 timers of 20s before the game ends
 //   const ended = await aliceClient.waitFor("game_ended", 90000);
 //   assert(ended.type === "game_ended", "Should receive game_ended");
 //   assert(typeof ended.winnerId === "string", "Should have a winnerId");
@@ -954,7 +954,7 @@ await test("can reconnect after clean disconnect", async () => {
   await client1.waitFor("connected");
   client1.ws.close();
 
-  // Petit délai pour que le close se propage
+  // Short delay so the close propagates
   await new Promise((r) => setTimeout(r, 500));
 
   const client2 = await createClient(aliceToken);

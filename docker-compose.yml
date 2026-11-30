@@ -1,5 +1,5 @@
-# Variables communes à tous les services qui parlent à la base (valeurs lues dans .env, défauts si absent).
-# Le mot de passe, lui, vient du Docker secret db_password.
+# Variables shared by all the services that talk to the database (values read from .env, defaults if missing).
+# The password comes from the db_password Docker secret.
 x-db-env: &db-env
   DB_HOST: ${DB_HOST:-postgres}
   DB_PORT: ${DB_PORT:-5432}

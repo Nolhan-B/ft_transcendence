@@ -94,7 +94,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
       if (!user) return reply.code(401).send({ error: "Invalid credentials" });
 
       if (user.twoFactorSecretEnabled) {
-        // Jeton de l'etape 2FA : refuse partout ailleurs (audit F-03)
+        // 2FA step token: refused everywhere else (audit F-03)
         const tempToken = signChallenge(fastify, user.id);
         return reply.send({
           requiresTwoFactor: true,

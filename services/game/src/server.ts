@@ -99,12 +99,12 @@ fastify.register(jwt, {
 });
 
 fastify.register(prismaPlugin);
-// Trames bornees : les messages du jeu font quelques centaines d'octets
+// Bounded frames: game messages are a few hundred bytes
 // (audit F-22)
 fastify.register(websocket, { options: { maxPayload: 16 * 1024 } });
 
-// Derniere ligne de defense : une erreur oubliee est journalisee au lieu
-// d'arreter le service et toutes les parties en cours (audit F-01)
+// Last line of defense: a missed error is logged instead
+// of stopping the service and all the running games (audit F-01)
 process.on("unhandledRejection", (reason) => {
   fastify.log.error({ reason }, "Unhandled promise rejection");
 });

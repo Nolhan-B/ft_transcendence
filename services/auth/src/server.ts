@@ -29,7 +29,7 @@ const jwtSecret = jwtSecretOrExit(
     ? fs.readFileSync("/run/secrets/jwt_secret", "utf-8")
     : process.env.JWT_SECRET,
 );
-// Cle distincte pour le jeton de l'etape 2FA (audit F-03)
+// Separate key for the 2FA step token (audit F-03)
 initChallengeKey(jwtSecret);
 
 const app = Fastify({ logger: true });

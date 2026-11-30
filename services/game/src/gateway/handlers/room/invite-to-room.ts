@@ -1,7 +1,7 @@
 import { GatewayContext } from "../../types.js";
 
-// Invitation envoyee depuis le chat : l'invite pourra rejoindre la room sans
-// son mot de passe. Pas de reponse en cas de succes, le chat envoie le message.
+// Invite sent from the chat: the invited player can join the room without
+// its password. No answer on success, the chat sends the message.
 export function handleInviteToRoom(
   ctx: GatewayContext,
   msg: { roomCode: string; userId: string },

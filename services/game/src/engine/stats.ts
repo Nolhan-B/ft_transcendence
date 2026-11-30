@@ -6,7 +6,7 @@ import type {
   MatchParticipant,
 } from "shared";
 
-// Une partie telle qu'elle est enregistree (table Match)
+// A game as it is saved (Match table)
 export interface MatchRow {
   id: string;
   mode: string;
@@ -19,7 +19,7 @@ export interface MatchRow {
   endedAt: Date;
 }
 
-// Un compte qui existe encore
+// An account that still exists
 export interface UserInfo {
   id: string;
   username: string;
@@ -44,8 +44,8 @@ function readEloChanges(value: unknown): EloChange[] {
   );
 }
 
-// Les joueurs d'une partie, avec leur pseudo actuel (ou celui de l'epoque pour
-// un bot ou un compte supprime) et leur changement d'ELO
+// The players of a game, with their current username (or the one at the time for
+// a bot or a deleted account) and their ELO change
 export function toParticipants(
   row: MatchRow,
   users: Map<string, UserInfo>,
@@ -83,7 +83,7 @@ export function toMatch(row: MatchRow, users: Map<string, UserInfo>): Match {
   };
 }
 
-// Les comptes a chercher en base pour un lot de parties (pas les bots)
+// The accounts to look up in the database for a batch of games (not the bots)
 export function humanIds(rows: MatchRow[]): string[] {
   const ids = new Set<string>();
   for (const row of rows)
@@ -171,9 +171,9 @@ const DEFINITIONS: {
 const SPEED_WIN_MS = 5 * 60_000;
 const MARATHON_MS = 15 * 60_000;
 
-// Les succes d'un joueur, calcules a partir de son historique (dans n'importe
-// quel ordre) et de son ELO actuel. Chaque succes garde la date de la partie
-// qui l'a debloque.
+// A player's achievements, computed from their history (in any
+// order) and their current ELO. Each achievement keeps the date of the game
+// that unlocked it.
 export function computeAchievements(
   matches: Match[],
   userId: string,
@@ -190,7 +190,7 @@ export function computeAchievements(
   const goalOf = (id: AchievementId) =>
     DEFINITIONS.find((d) => d.id === id)!.goal;
 
-  // Monte la progression ; au premier passage du but, retient la date
+  // Raises the progress; the first time the goal is reached, keeps the date
   const advance = (id: AchievementId, value: number, at: string | null) => {
     const best = Math.max(progress.get(id) ?? 0, value);
     progress.set(id, best);
@@ -199,7 +199,7 @@ export function computeAchievements(
 
   let played = 0;
   let streak = 0;
-  let losses = 0; // defaites de suite juste avant cette partie
+  let losses = 0; // losses in a row right before this game
   const opponents = new Set<string>();
   for (const match of chronological) {
     const at = match.endedAt ?? match.startedAt;
@@ -233,8 +233,8 @@ export function computeAchievements(
       advance("elo_1500", me.newElo, at);
     }
   }
-  // ELO actuel (un ELO donne hors partie, par exemple par le seed) : debloque
-  // sans date de partie
+  // Current ELO (an ELO given outside a game, for example by the seed): unlocked
+  // without a game date
   advance("elo_1200", currentElo, null);
   advance("elo_1500", currentElo, null);
 

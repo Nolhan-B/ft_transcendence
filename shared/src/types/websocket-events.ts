@@ -144,8 +144,8 @@ export interface PlayerJoinedEvent {
   userId: string;
 }
 
-// disconnected : socket ferme, le joueur peut encore revenir (voir
-// GameState.reconnecting). afk / abandoned : il est exclu de la partie
+// disconnected: socket closed, the player can still come back (see
+// GameState.reconnecting). afk / abandoned: they are removed from the game
 export type PlayerLeftReason = "disconnected" | KickReason;
 
 export interface PlayerLeftEvent {
@@ -157,8 +157,8 @@ export interface PlayerLeftEvent {
 export interface GameEndedEvent {
   type: "game_ended";
   winnerId: string;
-  // Classement final, du premier au dernier : en classic le gagnant seul,
-  // en ranked l'ordre d'arrivee. Les joueurs exclus n'y figurent pas
+  // Final ranking, from first to last: in classic only the winner,
+  // in ranked the finishing order. Removed players are not in it
   ranking: string[];
 }
 

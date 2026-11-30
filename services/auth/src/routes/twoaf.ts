@@ -97,15 +97,15 @@ export default async function twofaRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { tempToken, code } = request.body as TwoFactorValidatePayload;
 
-      // Jeton de l'etape 2FA seulement : une session ou un jeton deja
-      // utilise sont refuses (audit F-03)
+      // 2FA step token only: a session or an already
+      // used token is refused (audit F-03)
       const userId = readChallenge(fastify, tempToken);
       if (!userId) {
         return reply
           .code(401)
           .send({ error: "Invalid or expired temporary token" });
       }
-      // Code deja utilise pour ouvrir une session : pas de rejeu (audit F-24)
+      // Code already used to open a session: no replay (audit F-24)
       if (isReplayedCode(userId, code)) {
         return reply.code(401).send({ error: "Invalid code" });
       }

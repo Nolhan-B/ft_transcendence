@@ -57,13 +57,13 @@ import { handleLeaveQueue } from "./handlers/matchmaking/leave-queue.js";
 import { findMatch } from "../engine/matchmaking.js";
 import { computeEloChanges } from "../engine/elo.js";
 
-// Ping de chaque socket a cet intervalle. Sans trafic, le gateway (nginx,
-// proxy_read_timeout 600s) coupe la connexion : un joueur qui attend dans
-// une room perdait sa room (elle est supprimee a la fermeture du socket).
-// Un socket qui n'a pas repondu au ping precedent est mort : on le coupe.
+// Ping every socket at this interval. Without traffic, the gateway (nginx,
+// proxy_read_timeout 600s) cuts the connection: a player waiting in
+// a room used to lose it (the room is deleted when the socket closes).
+// A socket that did not answer the previous ping is dead: we close it.
 const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS) || 30_000;
-// Messages par seconde et rafale permis sur un socket. Un humain en est tres
-// loin ; les tests qui jouent des parties entieres a toute vitesse les relevent.
+// Messages per second and burst allowed on a socket. A human is far
+// below that; tests that play whole games at full speed raise them.
 const WS_MSG_PER_SECOND = Number(process.env.WS_MSG_PER_SECOND) || 50;
 const WS_MSG_BURST = Number(process.env.WS_MSG_BURST) || 200;
 
@@ -78,7 +78,7 @@ const roomSockets: Map<
   string,
   Set<{ socket: WebSocket; userId: string }>
 > = new Map();
-// Tous les sockets ouverts d'un joueur : un par onglet ou appareil
+// All the open sockets of a player: one per tab or device
 const connectedUser: Map<string, Set<WebSocket>> = new Map();
 
 function sendToUser(userId: string, event: string): void {
@@ -105,7 +105,7 @@ const moveLogs: Map<
 const unoTimers: Map<string, NodeJS.Timeout> = new Map();
 const bluffTimers: Map<string, NodeJS.Timeout> = new Map();
 const turnTimers: Map<string, NodeJS.Timeout> = new Map();
-// Heure de fin du chrono en cours, par partie (pour envoyer le temps restant)
+// End time of the running timer, per game (to send the time left)
 const turnDeadlines: Map<string, number> = new Map();
 const afkCounts: Map<string, number> = new Map();
 
@@ -151,14 +151,14 @@ export default async function gameGateway(fastify: FastifyInstance) {
     }
   }
 
-  // Champs calcules au moment de l'envoi (chronos, sockets)
+  // Fields computed when sending (timers, sockets)
   function liveState(game: InternalGameState): LiveState {
     if (game.status === GameStatus.FINISHED) return NO_LIVE_STATE;
     const current = game.players.find((p) => p.isCurrentTurn);
     const deadline = turnDeadlines.get(game.id);
     const bluff = game.lastWildDraw4;
-    // Pas de chrono affiche pour un bot (il joue apres un court delai), ni
-    // pendant un +4 en attente : c'est alors le delai du bluff qui compte
+    // No timer shown for a bot (it plays after a short delay), nor
+    // during a pending +4: then the bluff delay is what counts
     const timed =
       current !== undefined &&
       !current.userId.startsWith("bot_") &&
@@ -168,14 +168,14 @@ export default async function gameGateway(fastify: FastifyInstance) {
       ...NO_LIVE_STATE,
       turnTimeLeftMs: timed ? Math.max(0, deadline - Date.now()) : null,
       turnDurationMs: TURN_TIMEOUT_MS,
-      // Socket ferme, delai de reconnexion en cours (pas encore exclus)
+      // Socket closed, reconnection delay running (not removed yet)
       reconnecting: game.players
         .filter(
           (p) =>
             !p.disconnected && disconnectTimers.has(`${game.id}:${p.userId}`),
         )
         .map((p) => p.userId),
-      // A 1 carte, sans avoir dit UNO, fenetre encore ouverte
+      // At 1 card, UNO not called, window still open
       unoVulnerable: game.players
         .filter(
           (p) =>
@@ -184,7 +184,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
             unoTimers.has(unoKey(game.id, p.userId)),
         )
         .map((p) => p.userId),
-      // Version publique : sans hadMatchingColor, qui doit rester secret
+      // Public version: without hadMatchingColor, which must stay secret
       pendingWildDraw4:
         bluff && current
           ? {
@@ -203,8 +203,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
     gameId: string,
     state: InternalGameState,
   ): void {
-    // Les actions notees depuis le dernier envoi deviennent lastActions. Si rien
-    // de neuf, lastActions reste le dernier lot (memes seq : le client l'ignore)
+    // Actions recorded since the last send become lastActions. If nothing
+    // is new, lastActions stays the last batch (same seq: the client ignores it)
     if (state.pendingActions.length > 0) {
       state.lastActions = state.pendingActions;
       state.pendingActions = [];
@@ -249,7 +249,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
     }
   }
 
-  // ctx sert a relancer le bot quand le timer lui passe la main
+  // ctx is used to restart the bot when the timer hands it the turn
   function startTurnTimer(gameId: string, ctx: GatewayContext): void {
     if (turnTimers.has(gameId)) {
       clearTimeout(turnTimers.get(gameId));
@@ -269,14 +269,14 @@ export default async function gameGateway(fastify: FastifyInstance) {
       const currentPlayer = game.players.find((p) => p.isCurrentTurn);
       if (!currentPlayer) return;
 
-      // Un +4 attend une reponse : c'est le timer de bluff qui tranche
+      // A +4 is waiting for an answer: the bluff timer decides
       if (game.lastWildDraw4) {
         startTurnTimer(gameId, ctx);
         return;
       }
 
-      // Chrono perime tombe sur le tour d'un bot : on ne le compte pas AFK,
-      // on le relance (filet de securite si son coup n'est jamais parti)
+      // Stale timer firing on a bot's turn: we do not count it as AFK,
+      // we restart it (safety net if its move never went out)
       if (currentPlayer.userId.startsWith("bot_")) {
         scheduleBotTurnIfNeeded(ctx, game, gameId);
         startTurnTimer(gameId, ctx);
@@ -311,8 +311,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
         manager.drawCard(gameId, currentPlayer.userId, true);
       }
 
-      // Le suivant peut etre un bot : il doit jouer, pas attendre le chrono.
-      // Avant l'envoi, pour que l'etat contienne le nouveau chrono
+      // The next player may be a bot: it must play, not wait for the timer.
+      // Before sending, so the state holds the new timer
       continueTurn(ctx, game);
       broadCastStateToRoom(gameId, game);
     }, TURN_TIMEOUT_MS);
@@ -321,8 +321,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
     turnDeadlines.set(gameId, Date.now() + TURN_TIMEOUT_MS);
   }
 
-  // Met a jour l'ELO des joueurs d'une partie ranked, et renvoie les
-  // changements pour l'historique
+  // Updates the ELO of the players of a ranked game, and returns the
+  // changes for the history
   async function updateElo(
     game: InternalGameState,
   ): Promise<{ userId: string; oldElo: number; newElo: number }[]> {
@@ -368,8 +368,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
     gameId: string,
     game: InternalGameState,
   ): Promise<void> {
-    // Fin par un coup (derniere carte) : l'etat final a deja ete diffuse par le
-    // handler. Fin par abandon ou AFK : pas encore, on le fait plus bas
+    // Ended by a move (last card): the final state was already broadcast by the
+    // handler. Ended by forfeit or AFK: not yet, we do it below
     const finalStateSent = game.status === GameStatus.FINISHED;
     game.status = GameStatus.FINISHED;
     if (turnTimers.has(gameId)) {
@@ -398,8 +398,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
     }
     if (!game.winnerId) {
       const activePlayers = game.players.filter((p) => !p.disconnected);
-      // Partie finie par abandons : le dernier joueur encore en jeu se classe
-      // juste apres ceux qui ont deja fini (en ranked, un joueur a pu finir avant)
+      // Game ended by forfeits: the last player still in the game ranks
+      // right after those who already finished (in ranked, a player may have finished before)
       const last = activePlayers.length === 1 ? activePlayers[0] : null;
       if (last && !game.ranking.includes(last.userId)) {
         finishPlayer(game, last.userId);
@@ -407,7 +407,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
       game.winnerId = game.ranking[0] ?? null;
     }
     game.lastWildDraw4 = undefined;
-    // Etat final (classement complet, gagnant, player_finished) avant game_ended
+    // Final state (full ranking, winner, player_finished) before game_ended
     if (!finalStateSent || game.pendingActions.length > 0) {
       broadCastStateToRoom(gameId, game);
     }
@@ -416,8 +416,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
       winnerId: game.winnerId ?? "",
       ranking: game.ranking,
     });
-    // Une erreur de base de donnees ne doit ni faire planter le service
-    // (endGame est souvent appele depuis un setTimeout), ni laisser la partie en memoire
+    // A database error must neither crash the service
+    // (endGame is often called from a setTimeout), nor leave the game in memory
     try {
       const eloChanges =
         game.mode === GameMode.RANKED ? await updateElo(game) : [];
@@ -431,8 +431,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
           winnerId: game.winnerId ?? "",
           chatLog: chatLogs.get(gameId) ?? [],
           moveLog: moveLogs.get(gameId) ?? [],
-          // Sans ca, startedAt prenait la valeur par defaut now() a l'enregistrement,
-          // soit la meme que endedAt : la duree de la partie valait toujours 0
+          // Without this, startedAt took the default now() when saved,
+          // the same as endedAt: the game duration was always 0
           startedAt: game.startedAt,
           endedAt: new Date(),
         },
@@ -448,10 +448,10 @@ export default async function gameGateway(fastify: FastifyInstance) {
     }
   }
 
-  // Partie creee mais jamais rejointe (onglet ferme, joueur parti) : sans ce
-  // nettoyage elle reste en memoire et bloque ses joueurs ("Already in a game").
-  // On teste "personne n'a jamais rejoint" et pas "salle vide", pour ne pas
-  // supprimer une partie dont les joueurs sont en train de se reconnecter
+  // Game created but never joined (tab closed, player gone): without this
+  // cleanup it stays in memory and blocks its players ("Already in a game").
+  // We check "nobody ever joined" and not "room empty", so we do not
+  // delete a game whose players are reconnecting
   function cancelGameIfNeverJoined(gameId: string): void {
     setTimeout(() => {
       if (manager.getGame(gameId) && !rooms.has(gameId)) {
@@ -488,7 +488,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
         });
         for (const e of group) sendToUser(e.userId, event);
 
-        // Si personne ne rejoint la partie, on l'annule sans toucher a l'ELO
+        // If nobody joins the game, it is cancelled without touching the ELO
         cancelGameIfNeverJoined(gameId);
       }
 
@@ -529,11 +529,11 @@ export default async function gameGateway(fastify: FastifyInstance) {
       return;
     }
 
-    // Les messages d'un socket sont traites un par un, dans l'ordre d'arrivee :
-    // sans ca, un join_queue (qui attend la base) se fait doubler par le
-    // leave_queue envoye juste apres. Ceux qui arrivent pendant la
-    // verification de session attendent qu'elle soit finie (accepted).
-    // onMessage attrape deja ses erreurs.
+    // A socket's messages are handled one at a time, in arrival order:
+    // without this, a join_queue (which waits for the database) gets overtaken by the
+    // leave_queue sent right after. Those arriving during the
+    // session check wait until it is done (accepted).
+    // onMessage already catches its errors.
     let accept!: () => void;
     let queue = new Promise<void>((resolve) => (accept = resolve));
     socket.on("message", (data: RawData) => {
@@ -557,11 +557,11 @@ export default async function gameGateway(fastify: FastifyInstance) {
       return;
     }
 
-    // Le client a pu abandonner pendant la verification
+    // The client may have left during the check
     if (socket.readyState !== WebSocket.OPEN) return;
 
-    // Plusieurs onglets ou appareils : chaque socket est accepte et recoit
-    // les evenements du joueur
+    // Several tabs or devices: each socket is accepted and receives
+    // the player's events
     if (!connectedUser.has(userId)) connectedUser.set(userId, new Set());
     connectedUser.get(userId)!.add(socket);
 
@@ -569,8 +569,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
     socket.on("pong", () => (alive = true));
     const heartbeat = setInterval(() => {
       if (socket.readyState !== WebSocket.OPEN) return;
-      // Pas de pong depuis le dernier ping : connexion morte, son "close"
-      // libere la file et les rooms
+      // No pong since the last ping: dead connection, its "close"
+      // frees the queue and the rooms
       if (!alive) {
         socket.terminate();
         return;
@@ -626,8 +626,8 @@ export default async function gameGateway(fastify: FastifyInstance) {
         return;
       }
 
-      // Un handler qui plante (erreur Prisma, bug) ne doit pas tuer le service :
-      // sans ce catch, la promesse rejetee arrete tout le processus Node
+      // A crashing handler (Prisma error, bug) must not kill the service:
+      // without this catch, the rejected promise stops the whole Node process
       try {
         switch (message.type) {
           case "join_game":
@@ -702,7 +702,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
 
     socket.on("close", async () => {
       clearInterval(heartbeat);
-      // Le joueur garde sa place tant qu'il lui reste un socket ouvert
+      // The player keeps their seat while they still have an open socket
       const sockets = connectedUser.get(userId);
       sockets?.delete(socket);
       const lastSocket = !sockets || sockets.size === 0;
@@ -728,7 +728,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
           }
         }
         if (!found) continue;
-        if ([...room].some((c) => c.userId === userId)) continue; // deja revenu
+        if ([...room].some((c) => c.userId === userId)) continue; // already back
 
         broadCastToRoom(gameId, {
           type: "player_left",
@@ -746,7 +746,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
             const game = manager.getGame(gameId);
             if (!game || game.status !== GameStatus.IN_PROGRESS) return;
 
-            // Le joueur est revenu entre temps
+            // The player came back in the meantime
             const currentRoom = rooms.get(gameId);
             if (
               currentRoom &&
@@ -780,18 +780,18 @@ export default async function gameGateway(fastify: FastifyInstance) {
               return;
             }
 
-            // C'etait son tour : on passe au suivant sans attendre l'AFK
+            // It was their turn: move to the next player without waiting for AFK
             if (player?.isCurrentTurn) {
               advanceToNextPlayer(game);
               game.drawPileCount = game.drawPile.length;
               continueTurn(ctx, game);
             }
-            // Toujours diffuser : hors de son tour, les autres clients le voyaient
-            // encore en jeu jusqu'au coup suivant
+            // Always broadcast: outside their turn, the other clients still saw
+            // them in the game until the next move
             broadCastStateToRoom(gameId, game);
           }, RECONNECT_GRACE_MS),
         );
-        // Apres la pose du timer : l'etat le liste dans reconnecting
+        // After the timer is set: the state lists them in reconnecting
         const game = manager.getGame(gameId);
         if (game) broadCastStateToRoom(gameId, game);
       }
@@ -800,7 +800,7 @@ export default async function gameGateway(fastify: FastifyInstance) {
         for (const client of sockets) {
           if (client.socket === socket) {
             sockets.delete(client);
-            // Le joueur est deja revenu avec un autre socket : on ne le retire pas
+            // The player already came back with another socket: do not remove them
             const stillHere = [...sockets].some((c) => c.userId === userId);
             if (!stillHere) {
               roomManager.leaveRoom(roomCode, userId);
@@ -820,9 +820,9 @@ export default async function gameGateway(fastify: FastifyInstance) {
       }
     });
 
-    // Les messages d'un socket sont traites un par un, dans l'ordre d'arrivee :
-    // sans ca, un join_queue (qui attend la base) se fait doubler par le
-    // leave_queue envoye juste apres. onMessage attrape deja ses erreurs.
+    // A socket's messages are handled one at a time, in arrival order:
+    // without this, a join_queue (which waits for the database) gets overtaken by the
+    // leave_queue sent right after. onMessage already catches its errors.
     socket.send(JSON.stringify({ type: "connected" }));
     accept();
   });

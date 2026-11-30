@@ -30,7 +30,7 @@ export async function handleCreateRoom(
     ctx.sendError(ctx.socket, "User not found");
     return;
   }
-  // Une room a la fois : la nouvelle remplace l'ancienne et la file
+  // One room at a time: the new one replaces the old one and the queue
   leaveOtherRooms(ctx);
   leaveQueueIfQueued(ctx);
   const roomCode = ctx.roomManager.createRoom(

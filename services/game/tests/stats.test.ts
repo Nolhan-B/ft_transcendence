@@ -30,7 +30,7 @@ function assert(condition: boolean, msg: string) {
 const ME = "me";
 let day = 0;
 
-// Une partie enregistree ; les dates avancent d'un jour a chaque appel
+// A saved game; the dates move forward by one day on each call
 function row(over: Partial<MatchRow> = {}): MatchRow {
   day++;
   const players = over.players ?? [ME, "other"];
@@ -62,7 +62,7 @@ const get = (list: ReturnType<typeof computeAchievements>, id: string) =>
 // PARTICIPANTS
 // ============================================================
 
-test("participants: pseudo et avatar actuels d'un compte", () => {
+test("participants: current username and avatar of an account", () => {
   const users = new Map([
     ["u1", { id: "u1", username: "renamed", avatarUrl: "/a.png" }],
   ]);
@@ -70,41 +70,44 @@ test("participants: pseudo et avatar actuels d'un compte", () => {
     row({ players: ["u1"], playerNames: ["old"] }),
     users,
   );
-  assert(p.username === "renamed", `pseudo actuel attendu, reçu ${p.username}`);
+  assert(
+    p.username === "renamed",
+    `current username expected, got ${p.username}`,
+  );
   assert(p.avatarUrl === "/a.png", "avatar actuel");
-  assert(!p.isBot && !p.deleted, "ni bot ni supprimé");
+  assert(!p.isBot && !p.deleted, "neither bot nor deleted");
 });
 
-test("participants: un bot garde son nom de la partie", () => {
+test("participants: a bot keeps its name from the game", () => {
   const [, bot] = toParticipants(
     row({ players: [ME, "bot_1"], playerNames: ["me", "Charlie"] }),
     NO_USERS,
   );
-  assert(bot.username === "Charlie", `Charlie attendu, reçu ${bot.username}`);
-  assert(bot.isBot && !bot.deleted, "c'est un bot, pas un compte supprimé");
+  assert(bot.username === "Charlie", `Charlie expected, got ${bot.username}`);
+  assert(bot.isBot && !bot.deleted, "it is a bot, not a deleted account");
 });
 
-test("participants: compte supprimé → nom de l'époque, marqué supprimé", () => {
+test("participants: deleted account → name at the time, marked deleted", () => {
   const [p] = toParticipants(
     row({ players: ["gone"], playerNames: ["Ghost"] }),
     NO_USERS,
   );
-  assert(p.username === "Ghost" && p.deleted, "Ghost, supprimé");
+  assert(p.username === "Ghost" && p.deleted, "Ghost, deleted");
 });
 
-test("participants: ancienne partie sans noms enregistrés", () => {
+test("participants: old game without saved names", () => {
   const [p, bot] = toParticipants(
     row({ players: ["gone", "bot_x"], playerNames: [] }),
     NO_USERS,
   );
   assert(
     p.username === "Deleted user",
-    `Deleted user attendu, reçu ${p.username}`,
+    `Deleted user expected, got ${p.username}`,
   );
-  assert(bot.username === "Bot", `Bot attendu, reçu ${bot.username}`);
+  assert(bot.username === "Bot", `Bot expected, got ${bot.username}`);
 });
 
-test("participants: changement d'ELO en ranked, null en classic", () => {
+test("participants: ELO change in ranked, null in classic", () => {
   const [me, other] = toParticipants(
     row({
       mode: "ranked",
@@ -118,66 +121,66 @@ test("participants: changement d'ELO en ranked, null en classic", () => {
   assert(me.oldElo === 1000 && me.newElo === 1012, "ELO de me");
   assert(other.newElo === 988, "ELO de other");
   const [c] = toParticipants(row(), NO_USERS);
-  assert(c.oldElo === null && c.newElo === null, "null en classic");
+  assert(c.oldElo === null && c.newElo === null, "null in classic");
 });
 
-test("participants: eloChanges abîmé → ignoré sans planter", () => {
+test("participants: broken eloChanges → ignored without crashing", () => {
   const [p] = toParticipants(
     row({ eloChanges: [{ userId: ME, oldElo: "x" }, null, 42] as unknown }),
     NO_USERS,
   );
-  assert(p.newElo === null, "entrée invalide ignorée");
+  assert(p.newElo === null, "invalid entry ignored");
   const [q] = toParticipants(row({ eloChanges: "nope" as unknown }), NO_USERS);
-  assert(q.newElo === null, "pas un tableau : ignoré");
+  assert(q.newElo === null, "not an array: ignored");
 });
 
-test("participants: même ordre que players", () => {
+test("participants: same order as players", () => {
   const m = match({ players: ["c", "a", "b"] });
-  assert(m.participants.map((p) => p.id).join() === "c,a,b", "ordre conservé");
+  assert(m.participants.map((p) => p.id).join() === "c,a,b", "order kept");
 });
 
-test("toMatch: winnerId vide → null, dates en ISO", () => {
+test("toMatch: empty winnerId → null, dates in ISO", () => {
   const m = match({ winnerId: "" });
-  assert(m.winnerId === null, "null attendu");
+  assert(m.winnerId === null, "null expected");
   assert(m.endedAt === new Date(m.endedAt!).toISOString(), "date ISO");
 });
 
-test("humanIds: tous les comptes, sans bots ni doublons", () => {
+test("humanIds: all the accounts, without bots or duplicates", () => {
   const ids = humanIds([
     row({ players: ["a", "bot_1"] }),
     row({ players: ["a", "b"] }),
   ]);
-  assert(ids.sort().join() === "a,b", `a,b attendu, reçu ${ids.join()}`);
+  assert(ids.sort().join() === "a,b", `a,b expected, got ${ids.join()}`);
 });
 
 // ============================================================
-// SUCCES
+// ACHIEVEMENTS
 // ============================================================
 
-test("succès: aucun pour un joueur sans partie", () => {
+test("achievements: none for a player without games", () => {
   const list = computeAchievements([], ME, 1000);
-  assert(list.length === 14, `14 succès, reçu ${list.length}`);
+  assert(list.length === 14, `14 achievements, got ${list.length}`);
   assert(
     list.every((a) => !a.unlocked && a.unlockedAt === null),
-    "tous verrouillés",
+    "all locked",
   );
 });
 
-test("succès: First blood à la première victoire, avec sa date", () => {
+test("achievements: First blood on the first win, with its date", () => {
   const first = win();
   const list = computeAchievements([loss(), first, win()], ME, 1000);
   const a = get(list, "first_win");
-  assert(
-    a.unlocked && a.unlockedAt === first.endedAt,
-    "date de la 1re victoire",
-  );
+  assert(a.unlocked && a.unlockedAt === first.endedAt, "date of the 1st win");
 });
 
-test("succès: 10 et 50 parties, avec la progression", () => {
+test("achievements: 10 and 50 games, with the progress", () => {
   const ten = Array.from({ length: 10 }, () => loss());
   const list = computeAchievements(ten, ME, 1000);
-  assert(get(list, "games_10").unlocked, "10 parties");
-  assert(get(list, "games_10").unlockedAt === ten[9].endedAt, "date de la 10e");
+  assert(get(list, "games_10").unlocked, "10 games");
+  assert(
+    get(list, "games_10").unlockedAt === ten[9].endedAt,
+    "date of the 10th",
+  );
   const fifty = get(list, "games_50");
   assert(
     !fifty.unlocked && fifty.progress === 10 && fifty.goal === 50,
@@ -185,30 +188,24 @@ test("succès: 10 et 50 parties, avec la progression", () => {
   );
 });
 
-test("succès: série de 5 victoires, cassée par une défaite", () => {
+test("achievements: 5-win streak, broken by a loss", () => {
   const broken = [win(), win(), win(), win(), loss(), win()];
   let a = get(computeAchievements(broken, ME, 1000), "streak_5");
-  assert(
-    !a.unlocked && a.progress === 4,
-    `meilleure série 4, reçu ${a.progress}`,
-  );
+  assert(!a.unlocked && a.progress === 4, `best streak 4, got ${a.progress}`);
   const five = [loss(), win(), win(), win(), win(), win()];
   a = get(computeAchievements(five, ME, 1000), "streak_5");
-  assert(
-    a.unlocked && a.unlockedAt === five[5].endedAt,
-    "5e victoire de suite",
-  );
+  assert(a.unlocked && a.unlockedAt === five[5].endedAt, "5th win in a row");
 });
 
-test("succès: l'ordre de l'historique ne compte pas (récent d'abord)", () => {
+test("achievements: the history order does not matter (most recent first)", () => {
   const list = [win(), win(), win(), win(), win()].reverse();
   assert(
     get(computeAchievements(list, ME, 1000), "streak_5").unlocked,
-    "série vue",
+    "streak seen",
   );
 });
 
-test("succès: gagner à 4 joueurs, pas à 3", () => {
+test("achievements: win with 4 players, not with 3", () => {
   const three = win({ players: [ME, "a", "b"] });
   assert(
     !get(computeAchievements([three], ME, 1000), "full_table_win").unlocked,
@@ -222,11 +219,11 @@ test("succès: gagner à 4 joueurs, pas à 3", () => {
   const lost4 = loss({ players: [ME, "a", "b", "c"] });
   assert(
     !get(computeAchievements([lost4], ME, 1000), "full_table_win").unlocked,
-    "perdu",
+    "lost",
   );
 });
 
-test("succès: victoire ranked, pas classic", () => {
+test("achievements: ranked win, not classic", () => {
   assert(
     !get(computeAchievements([win()], ME, 1000), "first_ranked_win").unlocked,
     "classic",
@@ -238,20 +235,20 @@ test("succès: victoire ranked, pas classic", () => {
   );
 });
 
-test("succès: battre un bot", () => {
+test("achievements: beat a bot", () => {
   const vsBot = win({ players: [ME, "bot_1"] });
   assert(
     get(computeAchievements([vsBot], ME, 1000), "beat_a_bot").unlocked,
-    "bot battu",
+    "bot beaten",
   );
   const lostBot = loss({ players: [ME, "bot_1"], winnerId: "bot_1" });
   assert(
     !get(computeAchievements([lostBot], ME, 1000), "beat_a_bot").unlocked,
-    "perdu",
+    "lost",
   );
 });
 
-test("succès: 1200 ELO atteint en partie, gardé même si l'ELO redescend", () => {
+test("achievements: 1200 ELO reached in a game, kept even if the ELO goes down", () => {
   const up = match({
     mode: "ranked",
     winnerId: ME,
@@ -264,31 +261,31 @@ test("succès: 1200 ELO atteint en partie, gardé même si l'ELO redescend", () 
   const a = get(computeAchievements([up, down], ME, 1180), "elo_1200");
   assert(
     a.unlocked && a.unlockedAt === up.endedAt,
-    "débloqué à la partie qui l'a fait",
+    "unlocked at the game that did it",
   );
-  assert(a.progress === 1200, "progression bornée au but");
+  assert(a.progress === 1200, "progress capped at the goal");
 });
 
-test("succès: 1200 ELO hors partie (seed) → débloqué sans date", () => {
+test("achievements: 1200 ELO outside a game (seed) → unlocked without a date", () => {
   const a = get(computeAchievements([], ME, 1300), "elo_1200");
-  assert(a.unlocked && a.unlockedAt === null, "débloqué sans date");
+  assert(a.unlocked && a.unlockedAt === null, "unlocked without a date");
   const b = get(computeAchievements([], ME, 1100), "elo_1200");
   assert(!b.unlocked && b.progress === 1100, "1100 / 1200");
 });
 
-test("succès: les victoires d'un autre joueur ne comptent pas", () => {
+test("achievements: another player's wins do not count", () => {
   const list = computeAchievements([loss(), loss()], ME, 1000);
-  assert(!get(list, "first_win").unlocked, "pas de victoire pour me");
+  assert(!get(list, "first_win").unlocked, "no win for me");
 });
 
-// Partie d'une duree donnee (les parties par defaut durent 1 h)
+// Game with a given duration (default games last 1 h)
 const lasting = (minutes: number, over: Partial<MatchRow> = {}) => {
   const base = row(over);
   const endedAt = new Date(base.startedAt.getTime() + minutes * 60_000);
   return toMatch({ ...base, endedAt }, NO_USERS);
 };
 
-test("succès: Speedrunner, une victoire en moins de 5 minutes", () => {
+test("achievements: Speedrunner, a win in under 5 minutes", () => {
   const fast = lasting(4, { winnerId: ME });
   assert(
     get(computeAchievements([fast], ME, 1000), "speed_win").unlocked,
@@ -306,7 +303,7 @@ test("succès: Speedrunner, une victoire en moins de 5 minutes", () => {
   );
 });
 
-test("succès: Marathon, une partie de 15 minutes ou plus, gagnée ou non", () => {
+test("achievements: Marathon, a game of 15 minutes or more, won or not", () => {
   assert(
     get(computeAchievements([lasting(15)], ME, 1000), "marathon").unlocked,
     "15 min",
@@ -317,45 +314,48 @@ test("succès: Marathon, une partie de 15 minutes ou plus, gagnée ou non", () =
   );
 });
 
-test("succès: Comeback, gagner juste après 3 défaites de suite", () => {
+test("achievements: Comeback, win right after 3 losses in a row", () => {
   const back = [loss(), loss(), loss(), win()];
   const a = get(computeAchievements(back, ME, 1000), "comeback");
   assert(
     a.unlocked && a.unlockedAt === back[3].endedAt,
-    "la victoire après 3 défaites",
+    "the win after 3 losses",
   );
   const two = [loss(), loss(), win()];
   assert(
     !get(computeAchievements(two, ME, 1000), "comeback").unlocked,
-    "2 défaites seulement",
+    "only 2 losses",
   );
   const broken = [loss(), loss(), win(), loss(), win()];
   assert(
     !get(computeAchievements(broken, ME, 1000), "comeback").unlocked,
-    "série cassée",
+    "streak broken",
   );
 });
 
-test("succès: Social butterfly, 10 adversaires différents, sans bots ni doublons", () => {
+test("achievements: Social butterfly, 10 different opponents, without bots or duplicates", () => {
   const games = Array.from({ length: 9 }, (_, i) =>
     loss({ players: [ME, `p${i}`, "bot_x", "p0"] }),
   );
   let a = get(computeAchievements(games, ME, 1000), "social_10");
-  assert(!a.unlocked && a.progress === 9, `9 adversaires, reçu ${a.progress}`);
+  assert(!a.unlocked && a.progress === 9, `9 opponents, got ${a.progress}`);
   games.push(loss({ players: [ME, "p9"] }));
   a = get(computeAchievements(games, ME, 1000), "social_10");
-  assert(a.unlocked && a.unlockedAt === games[9].endedAt, "le 10e débloque");
+  assert(
+    a.unlocked && a.unlockedAt === games[9].endedAt,
+    "the 10th unlocks it",
+  );
 });
 
-test("succès: Centurion à 100 parties", () => {
+test("achievements: Centurion at 100 games", () => {
   const games = Array.from({ length: 100 }, () => loss());
   const a = get(computeAchievements(games, ME, 1000), "games_100");
-  assert(a.unlocked && a.unlockedAt === games[99].endedAt, "la 100e");
+  assert(a.unlocked && a.unlockedAt === games[99].endedAt, "the 100th");
   const b = get(computeAchievements(games.slice(0, 99), ME, 1000), "games_100");
   assert(!b.unlocked && b.progress === 99, "99 / 100");
 });
 
-test("succès: Legend à 1500 ELO, en partie ou hors partie", () => {
+test("achievements: Legend at 1500 ELO, in a game or outside", () => {
   const up = match({
     mode: "ranked",
     winnerId: ME,
@@ -364,11 +364,11 @@ test("succès: Legend à 1500 ELO, en partie ou hors partie", () => {
   assert(
     get(computeAchievements([up], ME, 1300), "elo_1500").unlockedAt ===
       up.endedAt,
-    "en partie",
+    "in a game",
   );
   assert(
     get(computeAchievements([], ME, 1600), "elo_1500").unlocked,
-    "hors partie",
+    "outside a game",
   );
   const b = get(computeAchievements([], ME, 1232), "elo_1500");
   assert(!b.unlocked && b.progress === 1232, "1232 / 1500");

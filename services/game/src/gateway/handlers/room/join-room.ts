@@ -45,8 +45,8 @@ export async function handleJoinRoom(
     }
   }
 
-  // Seulement une fois entre : une invitation perimee ou un mauvais mot de
-  // passe ne fait pas perdre la room ou la place dans la file
+  // Only once inside: an expired invite or a wrong password
+  // does not lose the room or the place in the queue
   leaveOtherRooms(ctx, msg.roomCode);
   leaveQueueIfQueued(ctx);
 

@@ -8,9 +8,9 @@ import {
 import { continueTurn, scheduleBotReactions } from "./bot-turn.js";
 import { unoKey } from "../../utils.js";
 
-// Delai pour accepter ou contester un +4 avant qu'il soit accepte d'office
+// Delay to accept or challenge a +4 before it is accepted automatically
 const BLUFF_TIMEOUT_MS = Number(process.env.BLUFF_TIMEOUT_MS) || 10000;
-// Delai pendant lequel un joueur a 1 carte qui n'a pas dit UNO peut etre attrape
+// Delay during which a player at 1 card who did not call UNO can be caught
 const UNO_WINDOW_MS = Number(process.env.UNO_WINDOW_MS) || 5000;
 
 export async function handlePlayCard(
@@ -62,7 +62,7 @@ export async function handlePlayCard(
         key,
         setTimeout(() => {
           ctx.unoTimers.delete(key);
-          // Fenetre fermee : on previent les clients (bouton "attraper" a masquer)
+          // Window closed: tell the clients ("catch" button to hide)
           const game = ctx.manager.getGame(updatedState.id);
           if (game?.status === GameStatus.IN_PROGRESS) {
             ctx.broadCastStateToRoom(game.id, game);
@@ -80,7 +80,7 @@ export async function handlePlayCard(
         updatedState.id,
         setTimeout(() => {
           ctx.bluffTimers.delete(updatedState.id);
-          // Pas de reponse a temps : le +4 est accepte d'office
+          // No answer in time: the +4 is accepted automatically
           recordAction(updatedState, {
             type: "wild_draw4_accepted",
             userId: targetId,
@@ -89,8 +89,8 @@ export async function handlePlayCard(
           drawAndRecord(updatedState, targetId, 4, "wild_draw4", true);
           updatedState.lastWildDraw4 = undefined;
           advanceToNextPlayer(updatedState);
-          // Sans ca, un bot suivant ne joue jamais et l'humain suivant
-          // herite du reste du chrono de la victime
+          // Without this, a next bot never plays and the next human
+          // inherits the rest of the victim's timer
           continueTurn(ctx, updatedState);
           ctx.broadCastStateToRoom(updatedState.id, updatedState);
         }, BLUFF_TIMEOUT_MS),
@@ -100,8 +100,8 @@ export async function handlePlayCard(
 
   ctx.afkCounts.set(`${game.id}:${ctx.userId}`, 0);
 
-  // Effets d'abord (chrono, bot), envoi ensuite : l'etat diffuse contient
-  // ainsi le chrono du joueur suivant. Ne fait rien si la partie est finie
+  // Effects first (timer, bot), then send: the broadcast state thus holds
+  // the next player's timer. Does nothing if the game is over
   continueTurn(ctx, updatedState);
   ctx.broadCastStateToRoom(updatedState.id, updatedState);
   // Bots react out of their turn: jump-in, catch a missed UNO

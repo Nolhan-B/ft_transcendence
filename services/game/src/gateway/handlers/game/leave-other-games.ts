@@ -1,18 +1,18 @@
 import { GatewayContext } from "../../types.js";
 
-// Un socket ne suit qu'une partie a la fois. Avant de rejoindre ou de regarder
-// la partie keepGameId, on le retire :
-// - des parties dont ce joueur a ete exclu (AFK, abandon) : sans ca, il
-//   recevait encore leurs etats et l'ecran sautait d'une partie a l'autre ;
-// - de toutes les autres parties qu'il regardait en spectateur.
-// On ne le retire PAS d'une partie ou il joue encore : la detection de
-// deconnexion de cette partie a besoin de son socket.
+// A socket follows only one game at a time. Before joining or watching
+// the game keepGameId, it is removed:
+// - from the games this player was removed from (AFK, forfeit): without this, they
+//   still got their states and the screen jumped from one game to another;
+// - from all the other games they were watching as a spectator.
+// It is NOT removed from a game where they still play: the disconnection
+// detection of that game needs its socket.
 export function leaveOtherGames(ctx: GatewayContext, keepGameId: string): void {
   for (const [gameId, clients] of ctx.rooms) {
     if (gameId === keepGameId) continue;
     const game = ctx.manager.getGame(gameId);
     const me = game?.players.find((p) => p.userId === ctx.userId);
-    // Partie terminee, inconnue, ou joueur exclu : plus rien a suivre
+    // Game over, unknown, or player removed: nothing left to follow
     if (game && me && !me.disconnected) continue;
     for (const client of clients) {
       if (client.socket === ctx.socket) clients.delete(client);

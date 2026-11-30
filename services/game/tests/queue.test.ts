@@ -35,43 +35,43 @@ function ids(entries: QueueEntry[]): string {
 }
 
 // ============================================================
-// FILE VIDE
+// EMPTY QUEUE
 // ============================================================
 
-test("queue: une nouvelle file est vide", () => {
+test("queue: a new queue is empty", () => {
   const q = new QueueManager();
-  assert(q.size() === 0, `size doit valoir 0, vaut ${q.size()}`);
-  assert(q.list().length === 0, "list doit être vide");
+  assert(q.size() === 0, `size must be 0, is ${q.size()}`);
+  assert(q.list().length === 0, "list must be empty");
 });
 
-test("queue: has renvoie false sur une file vide", () => {
+test("queue: has returns false on an empty queue", () => {
   const q = new QueueManager();
-  assert(q.has("a") === false, "has doit renvoyer false");
+  assert(q.has("a") === false, "has must return false");
 });
 
-test("queue: leave sur une file vide renvoie false", () => {
+test("queue: leave on an empty queue returns false", () => {
   const q = new QueueManager();
-  assert(q.leave("a") === false, "leave doit renvoyer false");
+  assert(q.leave("a") === false, "leave must return false");
 });
 
-test("queue: removeMany sur une file vide ne plante pas", () => {
+test("queue: removeMany on an empty queue does not crash", () => {
   const q = new QueueManager();
   q.removeMany(["a", "b"]);
-  assert(q.size() === 0, "La file doit rester vide");
+  assert(q.size() === 0, "The queue must stay empty");
 });
 
 // ============================================================
 // JOIN
 // ============================================================
 
-test("queue: join ajoute un joueur", () => {
+test("queue: join adds a player", () => {
   const q = new QueueManager();
-  assert(q.join(entry("a")) === true, "join doit renvoyer true");
-  assert(q.has("a"), "has doit renvoyer true");
-  assert(q.size() === 1, `size doit valoir 1, vaut ${q.size()}`);
+  assert(q.join(entry("a")) === true, "join must return true");
+  assert(q.has("a"), "has must return true");
+  assert(q.size() === 1, `size must be 1, is ${q.size()}`);
 });
 
-test("queue: join conserve toutes les infos du joueur", () => {
+test("queue: join keeps all the player's info", () => {
   const q = new QueueManager();
   const e = entry("a", 1337, 5_000);
   q.join(e);
@@ -82,62 +82,59 @@ test("queue: join conserve toutes les infos du joueur", () => {
   assert(stored.joinedAt === NOW - 5_000, "joinedAt incorrect");
 });
 
-test("queue: un joueur ne peut pas entrer deux fois", () => {
+test("queue: a player cannot join twice", () => {
   const q = new QueueManager();
   q.join(entry("a"));
-  assert(q.join(entry("a")) === false, "Le second join doit renvoyer false");
-  assert(q.size() === 1, `size doit rester à 1, vaut ${q.size()}`);
+  assert(q.join(entry("a")) === false, "The second join must return false");
+  assert(q.size() === 1, `size must stay at 1, is ${q.size()}`);
 });
 
-test("queue: un second join ne remplace pas la première entrée", () => {
-  // Sinon, un joueur pourrait remettre son temps d'attente à zéro ou changer d'ELO
+test("queue: a second join does not replace the first entry", () => {
+  // Otherwise, a player could reset their waiting time or change their ELO
   const q = new QueueManager();
   q.join(entry("a", 1000, 30_000));
   q.join(entry("a", 2000, 0));
   const stored = q.list()[0];
-  assert(stored.elo === 1000, `L'ELO doit rester 1000, vaut ${stored.elo}`);
-  assert(
-    stored.joinedAt === NOW - 30_000,
-    "L'heure d'arrivée ne doit pas changer",
-  );
+  assert(stored.elo === 1000, `The ELO must stay 1000, is ${stored.elo}`);
+  assert(stored.joinedAt === NOW - 30_000, "The arrival time must not change");
 });
 
-test("queue: plusieurs joueurs différents", () => {
+test("queue: several different players", () => {
   const q = new QueueManager();
   for (const id of ["a", "b", "c", "d", "e"]) q.join(entry(id));
-  assert(q.size() === 5, `size doit valoir 5, vaut ${q.size()}`);
+  assert(q.size() === 5, `size must be 5, is ${q.size()}`);
   for (const id of ["a", "b", "c", "d", "e"])
-    assert(q.has(id), `${id} doit être dans la file`);
+    assert(q.has(id), `${id} must be in the queue`);
 });
 
 // ============================================================
 // LEAVE
 // ============================================================
 
-test("queue: leave retire le joueur", () => {
+test("queue: leave removes the player", () => {
   const q = new QueueManager();
   q.join(entry("a"));
-  assert(q.leave("a") === true, "leave doit renvoyer true");
-  assert(!q.has("a"), "Le joueur ne doit plus être dans la file");
-  assert(q.size() === 0, `size doit valoir 0, vaut ${q.size()}`);
+  assert(q.leave("a") === true, "leave must return true");
+  assert(!q.has("a"), "The player must no longer be in the queue");
+  assert(q.size() === 0, `size must be 0, is ${q.size()}`);
 });
 
-test("queue: leave deux fois → false la seconde fois", () => {
+test("queue: leave twice → false the second time", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.leave("a");
-  assert(q.leave("a") === false, "Le second leave doit renvoyer false");
+  assert(q.leave("a") === false, "The second leave must return false");
 });
 
-test("queue: leave d'un joueur absent ne touche pas aux autres", () => {
+test("queue: leave of a missing player does not touch the others", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.join(entry("b"));
   q.leave("z");
-  assert(q.size() === 2, "Les autres joueurs doivent rester");
+  assert(q.size() === 2, "The other players must stay");
 });
 
-test("queue: leave ne retire que le joueur demandé", () => {
+test("queue: leave only removes the requested player", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.join(entry("b"));
@@ -145,101 +142,101 @@ test("queue: leave ne retire que le joueur demandé", () => {
   q.leave("b");
   assert(
     ids(q.list()) === "a,c",
-    `Il doit rester a et c, reste ${ids(q.list())}`,
+    `a and c must be left, left: ${ids(q.list())}`,
   );
 });
 
-test("queue: un joueur peut revenir après être parti", () => {
+test("queue: a player can come back after leaving", () => {
   const q = new QueueManager();
   q.join(entry("a", 1000, 50_000));
   q.leave("a");
-  assert(q.join(entry("a", 1100, 0)) === true, "Le retour doit être accepté");
+  assert(q.join(entry("a", 1100, 0)) === true, "The comeback must be accepted");
   const stored = q.list()[0];
-  assert(stored.elo === 1100, "La nouvelle entrée doit être prise en compte");
-  assert(stored.joinedAt === NOW, "Le temps d'attente repart de zéro");
+  assert(stored.elo === 1100, "The new entry must be taken into account");
+  assert(stored.joinedAt === NOW, "The waiting time starts again from zero");
 });
 
 // ============================================================
 // LIST
 // ============================================================
 
-test("queue: list renvoie tous les joueurs", () => {
+test("queue: list returns all the players", () => {
   const q = new QueueManager();
   for (const id of ["a", "b", "c"]) q.join(entry(id));
   assert(ids(q.list()) === "a,b,c", `list incorrecte : ${ids(q.list())}`);
 });
 
-test("queue: list renvoie une copie, modifier le tableau ne touche pas la file", () => {
+test("queue: list returns a copy, changing the array does not touch the queue", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.join(entry("b"));
   const l = q.list();
   l.pop();
   l.push(entry("intrus"));
-  assert(q.size() === 2, "La file ne doit pas changer de taille");
+  assert(q.size() === 2, "The queue must not change size");
   assert(
     !q.has("intrus"),
-    "Un joueur ajouté au tableau ne doit pas entrer dans la file",
+    "A player added to the array must not enter the queue",
   );
 });
 
-test("queue: list est utilisable directement par findMatch", () => {
+test("queue: list can be used directly by findMatch", () => {
   const q = new QueueManager();
   for (const id of ["a", "b", "c", "d"]) q.join(entry(id));
   const g = findMatch(q.list(), NOW);
-  assert(g !== null && g.length === 4, "findMatch doit trouver une partie à 4");
+  assert(g !== null && g.length === 4, "findMatch must find a 4-player game");
 });
 
 // ============================================================
 // REMOVE MANY
 // ============================================================
 
-test("queue: removeMany retire tout le groupe", () => {
+test("queue: removeMany removes the whole group", () => {
   const q = new QueueManager();
   for (const id of ["a", "b", "c", "d"]) q.join(entry(id));
   q.removeMany(["a", "b", "c", "d"]);
-  assert(q.size() === 0, `La file doit être vide, size = ${q.size()}`);
+  assert(q.size() === 0, `The queue must be empty, size = ${q.size()}`);
 });
 
-test("queue: removeMany ne retire que les joueurs demandés", () => {
+test("queue: removeMany only removes the requested players", () => {
   const q = new QueueManager();
   for (const id of ["a", "b", "c", "d", "e"]) q.join(entry(id));
   q.removeMany(["b", "d"]);
   assert(
     ids(q.list()) === "a,c,e",
-    `Il doit rester a, c, e, reste ${ids(q.list())}`,
+    `a, c, e must be left, left: ${ids(q.list())}`,
   );
 });
 
-test("queue: removeMany ignore les joueurs absents", () => {
+test("queue: removeMany ignores missing players", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.join(entry("b"));
   q.removeMany(["a", "z", "y"]);
-  assert(ids(q.list()) === "b", `Il doit rester b, reste ${ids(q.list())}`);
+  assert(ids(q.list()) === "b", `b must be left, left: ${ids(q.list())}`);
 });
 
-test("queue: removeMany avec une liste vide ne change rien", () => {
+test("queue: removeMany with an empty list changes nothing", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.removeMany([]);
-  assert(q.size() === 1, "La file ne doit pas changer");
+  assert(q.size() === 1, "The queue must not change");
 });
 
-test("queue: removeMany gère les doublons dans la liste", () => {
+test("queue: removeMany handles duplicates in the list", () => {
   const q = new QueueManager();
   q.join(entry("a"));
   q.join(entry("b"));
   q.removeMany(["a", "a"]);
-  assert(ids(q.list()) === "b", `Il doit rester b, reste ${ids(q.list())}`);
+  assert(ids(q.list()) === "b", `b must be left, left: ${ids(q.list())}`);
 });
 
 // ============================================================
-// UTILISATION AVEC LE MATCHMAKER
+// USE WITH THE MATCHMAKER
 // ============================================================
 
 test("queue: cycle complet findMatch → removeMany", () => {
-  // Ce que fera le matchmaker à chaque tick
+  // What the matchmaker will do on each tick
   const q = new QueueManager();
   for (let i = 0; i < 9; i++) q.join(entry(`p${i}`, 1000 + i * 5));
 
@@ -251,25 +248,19 @@ test("queue: cycle complet findMatch → removeMany", () => {
     group = findMatch(q.list(), NOW);
   }
 
-  assert(
-    games.length === 2,
-    `Doit former 2 parties de 4, en a formé ${games.length}`,
-  );
-  assert(q.size() === 1, `Il doit rester 1 joueur, en reste ${q.size()}`);
+  assert(games.length === 2, `Must form 2 games of 4, formed ${games.length}`);
+  assert(q.size() === 1, `1 player must be left, left: ${q.size()}`);
 
   const all = games.flat().map((e) => e.userId);
-  assert(
-    new Set(all).size === all.length,
-    "Un joueur ne doit pas être dans deux parties",
-  );
+  assert(new Set(all).size === all.length, "A player must not be in two games");
   assert(
     all.every((id) => !q.has(id)),
-    "Les joueurs en partie ne doivent plus être dans la file",
+    "Players in a game must no longer be in the queue",
   );
 });
 
 // ============================================================
-// RÉSULTATS
+// RESULTS
 // ============================================================
 
 console.log(`\n=== ${passed} passed, ${failed} failed ===`);

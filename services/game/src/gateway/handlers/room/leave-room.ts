@@ -5,6 +5,6 @@ export function handleLeaveRoom(
   ctx: GatewayContext,
   msg: { roomCode: string },
 ): void {
-  // Tous ses onglets quittent la room avec lui
+  // All their tabs leave the room with them
   leaveRoomFully(ctx, msg.roomCode);
 }

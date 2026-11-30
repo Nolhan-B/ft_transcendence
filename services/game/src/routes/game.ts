@@ -90,8 +90,8 @@ export default async function gameRoutes(fastify: FastifyInstance) {
     }));
   });
 
-  // Parties en cours que l'on peut regarder en spectateur. Aucune carte : juste
-  // les joueurs, leur nombre de cartes et a qui c'est le tour
+  // Running games that can be watched as a spectator. No cards: just
+  // the players, their card count and whose turn it is
   fastify.get("/games/live", async (request) => {
     await request.jwtVerify();
     return fastify.gameManager.listLiveGames().map((game) => ({
@@ -107,8 +107,8 @@ export default async function gameRoutes(fastify: FastifyInstance) {
     }));
   });
 
-  // Parties terminees d'un joueur, les plus recentes d'abord, avec le pseudo
-  // et l'avatar actuels de chaque joueur
+  // Finished games of a player, most recent first, with the current
+  // username and avatar of each player
   async function findHistory(userId: string) {
     const rows = await fastify.prisma.match.findMany({
       where: { players: { has: userId } },
@@ -141,16 +141,16 @@ export default async function gameRoutes(fastify: FastifyInstance) {
     },
   };
 
-  // Historique du joueur connecte
+  // History of the logged-in player
   fastify.get("/games/history", async (request, reply) => {
     await request.jwtVerify();
     const { id } = request.user as JwtPayload;
     return reply.send(await findHistory(id));
   });
 
-  // Historique d'un autre joueur (page profil d'un ami, etc.). Il faut etre
-  // connecte, mais les parties ne sont pas privees : c'est le meme niveau
-  // d'info que le classement
+  // History of another player (a friend's profile page, etc.). You must be
+  // logged in, but games are not private: it is the same level
+  // of info as the leaderboard
   fastify.get<{ Params: { userId: string } }>(
     "/games/history/:userId",
     { schema: userIdParams },
@@ -160,7 +160,7 @@ export default async function gameRoutes(fastify: FastifyInstance) {
     },
   );
 
-  // Succes d'un joueur, calcules a partir de son historique et de son ELO
+  // A player's achievements, computed from their history and their ELO
   fastify.get<{ Params: { userId: string } }>(
     "/games/achievements/:userId",
     { schema: userIdParams },

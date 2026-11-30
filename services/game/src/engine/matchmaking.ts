@@ -9,7 +9,7 @@ export interface QueueEntry {
   username: string;
   avatarUrl?: string | null;
   elo: number;
-  joinedAt: number; // Date.now() lors de l'entree dans la file
+  joinedAt: number; // Date.now() when entering the queue
 }
 
 function isValidGroup(group: QueueEntry[], now: number): boolean {
@@ -45,13 +45,13 @@ export function findMatch(
   return null;
 }
 
-// Ecart d'ELO accepte par ce joueur, qui s'elargit avec l'attente
+// ELO gap accepted by this player, which widens with the wait
 export function eloRange(entry: QueueEntry, now: number): number {
   const steps = Math.floor((now - entry.joinedAt) / RANGE_STEP_MS);
   return Math.min(BASE_RANGE + steps * RANGE_STEP, MAX_RANGE);
 }
 
-// Taille minimale de partie acceptee par ce joueur
+// Minimum game size accepted by this player
 export function minPlayers(entry: QueueEntry, now: number): number {
   const waited = now - entry.joinedAt;
   if (waited >= 40_000) return 2;

@@ -33,7 +33,7 @@ function assert(condition: boolean, msg: string) {
 // CREATION
 // ============================================================
 
-test("createGame: crée une partie avec 2 joueurs", () => {
+test("createGame: creates a game with 2 players", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -41,29 +41,26 @@ test("createGame: crée une partie avec 2 joueurs", () => {
     ],
     GameMode.CLASSIC,
   );
-  assert(state.players.length === 2, "Doit avoir 2 joueurs");
-  assert(state.players[0].hand.length === 7, "Joueur 1 doit avoir 7 cartes");
-  assert(state.players[1].hand.length === 7, "Joueur 2 doit avoir 7 cartes");
+  assert(state.players.length === 2, "Should have 2 players");
+  assert(state.players[0].hand.length === 7, "Player 1 should have 7 cards");
+  assert(state.players[1].hand.length === 7, "Player 2 should have 7 cards");
   assert(
     state.status === GameStatus.IN_PROGRESS,
-    "Status doit être IN_PROGRESS",
+    "Status should be IN_PROGRESS",
   );
-  assert(state.topCard.color !== "wild", "Top card ne doit pas être wild");
-  assert(state.drawPile.length > 0, "Pioche ne doit pas être vide");
-  assert(state.direction === 1, "Direction initiale doit être 1");
-  assert(state.players[0].isCurrentTurn === true, "Joueur 1 doit commencer");
-  assert(
-    state.players[1].isCurrentTurn === false,
-    "Joueur 2 ne doit pas jouer",
-  );
-  assert(state.pendingDrawCount === 0, "pendingDrawCount doit être 0");
+  assert(state.topCard.color !== "wild", "Top card must not be wild");
+  assert(state.drawPile.length > 0, "Draw pile must not be empty");
+  assert(state.direction === 1, "Initial direction should be 1");
+  assert(state.players[0].isCurrentTurn === true, "Player 1 should start");
+  assert(state.players[1].isCurrentTurn === false, "Player 2 must not play");
+  assert(state.pendingDrawCount === 0, "pendingDrawCount should be 0");
   assert(
     state.lastWildDraw4 === undefined,
-    "lastWildDraw4 doit être undefined",
+    "lastWildDraw4 should be undefined",
   );
 });
 
-test("createGame: crée une partie avec 4 joueurs", () => {
+test("createGame: creates a game with 4 players", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -73,18 +70,18 @@ test("createGame: crée une partie avec 4 joueurs", () => {
     ],
     GameMode.CLASSIC,
   );
-  assert(state.players.length === 4, "Doit avoir 4 joueurs");
+  assert(state.players.length === 4, "Should have 4 players");
   assert(
     state.drawPileCount === state.drawPile.length,
-    "drawPileCount doit correspondre",
+    "drawPileCount should match",
   );
   assert(
     state.drawPile.length === 79,
-    `Pioche doit avoir 79 cartes, a ${state.drawPile.length}`,
+    `Draw pile should have 79 cards, has ${state.drawPile.length}`,
   );
 });
 
-test("createGame: top card jamais wild", () => {
+test("createGame: top card never wild", () => {
   for (let i = 0; i < 50; i++) {
     const state = createGame(
       [
@@ -93,11 +90,11 @@ test("createGame: top card jamais wild", () => {
       ],
       GameMode.CLASSIC,
     );
-    assert(state.topCard.color !== "wild", `Top card wild au run ${i}`);
+    assert(state.topCard.color !== "wild", `Wild top card at run ${i}`);
   }
 });
 
-test("createGame: 108 cartes au total", () => {
+test("createGame: 108 cards in total", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -109,10 +106,10 @@ test("createGame: 108 cartes au total", () => {
     state.players.reduce((sum, p) => sum + p.hand.length, 0) +
     state.drawPile.length +
     state.discardPile.length;
-  assert(total === 108, `Total doit être 108, a ${total}`);
+  assert(total === 108, `Total should be 108, has ${total}`);
 });
 
-test("createGame: settings par défaut", () => {
+test("createGame: default settings", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -120,17 +117,17 @@ test("createGame: settings par défaut", () => {
     ],
     GameMode.CLASSIC,
   );
-  assert(state.settings.stacking === "none", "stacking doit être none");
+  assert(state.settings.stacking === "none", "stacking should be none");
   assert(
     state.settings.sevenZeroRule === false,
-    "sevenZeroRule doit être false",
+    "sevenZeroRule should be false",
   );
-  assert(state.settings.jumpIn === false, "jumpIn doit être false");
+  assert(state.settings.jumpIn === false, "jumpIn should be false");
   assert(
     state.settings.bluffChallenge === false,
-    "bluffChallenge doit être false",
+    "bluffChallenge should be false",
   );
-  assert(state.settings.unoCallout === false, "unoCallout doit être false");
+  assert(state.settings.unoCallout === false, "unoCallout should be false");
 });
 
 test("createGame: settings custom", () => {
@@ -148,21 +145,21 @@ test("createGame: settings custom", () => {
       unoCallout: true,
     },
   );
-  assert(state.settings.stacking === "all", "stacking doit être all");
-  assert(state.settings.sevenZeroRule === true, "sevenZeroRule doit être true");
-  assert(state.settings.jumpIn === true, "jumpIn doit être true");
+  assert(state.settings.stacking === "all", "stacking should be all");
+  assert(state.settings.sevenZeroRule === true, "sevenZeroRule should be true");
+  assert(state.settings.jumpIn === true, "jumpIn should be true");
   assert(
     state.settings.bluffChallenge === true,
-    "bluffChallenge doit être true",
+    "bluffChallenge should be true",
   );
-  assert(state.settings.unoCallout === true, "unoCallout doit être true");
+  assert(state.settings.unoCallout === true, "unoCallout should be true");
 });
 
 // ============================================================
 // PLAY CARD - VALIDATIONS
 // ============================================================
 
-test("playCard: refuse si ce n'est pas le tour du joueur", () => {
+test("playCard: refuses if it is not the player's turn", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -177,10 +174,10 @@ test("playCard: refuse si ce n'est pas le tour du joueur", () => {
   };
   state.players[1].hand.push(playableCard);
   const result = playCard(state, "2", "forced");
-  assert(result === null, "Doit refuser");
+  assert(result === null, "Should refuse");
 });
 
-test("playCard: refuse une carte inexistante", () => {
+test("playCard: refuses a card that does not exist", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -188,11 +185,11 @@ test("playCard: refuse une carte inexistante", () => {
     ],
     GameMode.CLASSIC,
   );
-  const result = playCard(state, "1", "carte-qui-existe-pas");
-  assert(result === null, "Doit refuser carte inexistante");
+  const result = playCard(state, "1", "card-that-does-not-exist");
+  assert(result === null, "Should refuse a card that does not exist");
 });
 
-test("playCard: refuse une carte invalide (mauvaise couleur et valeur)", () => {
+test("playCard: refuses an invalid card (wrong color and value)", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -204,10 +201,10 @@ test("playCard: refuse une carte invalide (mauvaise couleur et valeur)", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "bad", color: "blue", value: "3" }];
   const result = playCard(state, "1", "bad");
-  assert(result === null, "Doit refuser carte invalide");
+  assert(result === null, "Should refuse an invalid card");
 });
 
-test("playCard: accepte même couleur", () => {
+test("playCard: accepts the same color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -219,11 +216,11 @@ test("playCard: accepte même couleur", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "good", color: "red", value: "3" }];
   const result = playCard(state, "1", "good");
-  assert(result !== null, "Doit accepter");
-  assert(result!.topCard.id === "good", "Top card doit être la carte jouée");
+  assert(result !== null, "Should accept");
+  assert(result!.topCard.id === "good", "Top card should be the played card");
 });
 
-test("playCard: accepte même valeur couleur différente", () => {
+test("playCard: accepts the same value with a different color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -235,11 +232,11 @@ test("playCard: accepte même valeur couleur différente", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "good", color: "blue", value: "5" }];
   const result = playCard(state, "1", "good");
-  assert(result !== null, "Doit accepter même valeur");
-  assert(result!.currentColor === "blue", "Couleur doit changer en blue");
+  assert(result !== null, "Should accept the same value");
+  assert(result!.currentColor === "blue", "Color should change to blue");
 });
 
-test("playCard: refuse joueur déconnecté", () => {
+test("playCard: refuses a disconnected player", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -250,10 +247,10 @@ test("playCard: refuse joueur déconnecté", () => {
   state.players[0].disconnected = true;
   const card = state.players[0].hand[0];
   const result = playCard(state, "1", card.id);
-  assert(result === null, "Doit refuser joueur déconnecté");
+  assert(result === null, "Should refuse a disconnected player");
 });
 
-test("playCard: refuse si partie terminée", () => {
+test("playCard: refuses if the game is over", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -266,14 +263,14 @@ test("playCard: refuse si partie terminée", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "good", color: "red", value: "3" }];
   const result = playCard(state, "1", "good");
-  assert(result === null, "Doit refuser si partie terminée");
+  assert(result === null, "Should refuse if the game is over");
 });
 
 // ============================================================
 // WILD
 // ============================================================
 
-test("playCard: wild change la couleur", () => {
+test("playCard: wild changes the color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -283,11 +280,11 @@ test("playCard: wild change la couleur", () => {
   );
   state.players[0].hand = [{ id: "w", color: "wild", value: "wild" }];
   const result = playCard(state, "1", "w", "green");
-  assert(result !== null, "Doit accepter wild");
-  assert(result!.currentColor === "green", "Couleur doit être green");
+  assert(result !== null, "Should accept wild");
+  assert(result!.currentColor === "green", "Color should be green");
 });
 
-test("playCard: wild refuse sans chosenColor", () => {
+test("playCard: wild refused without chosenColor", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -297,10 +294,10 @@ test("playCard: wild refuse sans chosenColor", () => {
   );
   state.players[0].hand = [{ id: "w", color: "wild", value: "wild" }];
   const result = playCard(state, "1", "w");
-  assert(result === null, "Doit refuser wild sans couleur");
+  assert(result === null, "Should refuse wild without a color");
 });
 
-test("playCard: wild refuse couleur invalide", () => {
+test("playCard: wild refuses an invalid color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -310,10 +307,10 @@ test("playCard: wild refuse couleur invalide", () => {
   );
   state.players[0].hand = [{ id: "w", color: "wild", value: "wild" }];
   const result = playCard(state, "1", "w", "purple");
-  assert(result === null, "Doit refuser couleur invalide");
+  assert(result === null, "Should refuse an invalid color");
 });
 
-test("playCard: wild_draw4 fait piocher 4 et change la couleur", () => {
+test("playCard: wild_draw4 makes the next player draw 4 and changes the color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -324,15 +321,15 @@ test("playCard: wild_draw4 fait piocher 4 et change la couleur", () => {
   state.players[0].hand = [{ id: "wd", color: "wild", value: "wild_draw4" }];
   const bobHandBefore = state.players[1].hand.length;
   const result = playCard(state, "1", "wd", "yellow");
-  assert(result !== null, "Doit accepter wild_draw4");
-  assert(result!.currentColor === "yellow", "Couleur doit être yellow");
+  assert(result !== null, "Should accept wild_draw4");
+  assert(result!.currentColor === "yellow", "Color should be yellow");
   assert(
     state.players[1].hand.length === bobHandBefore + 4,
-    "B doit avoir +4 cartes",
+    "B should have +4 cards",
   );
 });
 
-test("playCard: wild_draw4 refuse sans chosenColor", () => {
+test("playCard: wild_draw4 refused without chosenColor", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -342,14 +339,14 @@ test("playCard: wild_draw4 refuse sans chosenColor", () => {
   );
   state.players[0].hand = [{ id: "wd", color: "wild", value: "wild_draw4" }];
   const result = playCard(state, "1", "wd");
-  assert(result === null, "Doit refuser wild_draw4 sans couleur");
+  assert(result === null, "Should refuse wild_draw4 without a color");
 });
 
 // ============================================================
-// EFFETS
+// EFFECTS
 // ============================================================
 
-test("playCard: skip saute le joueur suivant", () => {
+test("playCard: skip skips the next player", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -362,13 +359,10 @@ test("playCard: skip saute le joueur suivant", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "s", color: "red", value: "skip" }];
   playCard(state, "1", "s");
-  assert(
-    state.players[2].isCurrentTurn === true,
-    "Doit sauter B, au tour de C",
-  );
+  assert(state.players[2].isCurrentTurn === true, "Should skip B, C's turn");
 });
 
-test("playCard: reverse inverse la direction", () => {
+test("playCard: reverse flips the direction", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -381,14 +375,14 @@ test("playCard: reverse inverse la direction", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "r", color: "red", value: "reverse" }];
   playCard(state, "1", "r");
-  assert(state.direction === -1, "Direction doit être -1");
+  assert(state.direction === -1, "Direction should be -1");
   assert(
     state.players[2].isCurrentTurn === true,
-    "Au tour de C (direction inversée)",
+    "C's turn (reversed direction)",
   );
 });
 
-test("playCard: reverse à 2 joueurs agit comme skip", () => {
+test("playCard: reverse with 2 players acts like skip", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -405,11 +399,11 @@ test("playCard: reverse à 2 joueurs agit comme skip", () => {
   playCard(state, "1", "r");
   assert(
     state.players[0].isCurrentTurn === true,
-    "Avec 2 joueurs, reverse doit revenir à A",
+    "With 2 players, reverse should come back to A",
   );
 });
 
-test("playCard: draw2 fait piocher 2 au suivant et saute son tour", () => {
+test("playCard: draw2 makes the next player draw 2 and skips their turn", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -425,11 +419,11 @@ test("playCard: draw2 fait piocher 2 au suivant et saute son tour", () => {
   playCard(state, "1", "d");
   assert(
     state.players[1].hand.length === bobHandBefore + 2,
-    "B doit avoir +2 cartes",
+    "B should have +2 cards",
   );
   assert(
     state.players[2].isCurrentTurn === true,
-    "Au tour de C (B a perdu son tour)",
+    "C's turn (B lost their turn)",
   );
 });
 
@@ -437,7 +431,7 @@ test("playCard: draw2 fait piocher 2 au suivant et saute son tour", () => {
 // DRAW CARD
 // ============================================================
 
-test("drawCard: joueur pioche une carte", () => {
+test("drawCard: player draws a card", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -448,18 +442,18 @@ test("drawCard: joueur pioche une carte", () => {
   const handBefore = state.players[0].hand.length;
   const pileBefore = state.drawPile.length;
   const result = drawCard(state, "1");
-  assert(result !== null, "Doit réussir");
+  assert(result !== null, "Should succeed");
   assert(
     state.players[0].hand.length === handBefore + 1,
-    "Main doit avoir +1 carte",
+    "Hand should have +1 card",
   );
   assert(
     state.drawPile.length === pileBefore - 1,
-    "Pioche doit avoir -1 carte",
+    "Draw pile should have -1 card",
   );
 });
 
-test("drawCard: refuse si pas le tour du joueur", () => {
+test("drawCard: refuses if it is not the player's turn", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -468,10 +462,10 @@ test("drawCard: refuse si pas le tour du joueur", () => {
     GameMode.CLASSIC,
   );
   const result = drawCard(state, "2");
-  assert(result === null, "Doit refuser");
+  assert(result === null, "Should refuse");
 });
 
-test("drawCard: passe au joueur suivant après pioche", () => {
+test("drawCard: moves to the next player after drawing", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -480,10 +474,10 @@ test("drawCard: passe au joueur suivant après pioche", () => {
     GameMode.CLASSIC,
   );
   drawCard(state, "1");
-  assert(state.players[1].isCurrentTurn === true, "Doit être au tour de B");
+  assert(state.players[1].isCurrentTurn === true, "Should be B's turn");
 });
 
-test("drawCard: refuse joueur déconnecté", () => {
+test("drawCard: refuses a disconnected player", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -493,10 +487,10 @@ test("drawCard: refuse joueur déconnecté", () => {
   );
   state.players[0].disconnected = true;
   const result = drawCard(state, "1");
-  assert(result === null, "Doit refuser joueur déconnecté");
+  assert(result === null, "Should refuse a disconnected player");
 });
 
-test("drawCard: pioche reconstruit le deck depuis la défausse", () => {
+test("drawCard: drawing rebuilds the deck from the discard pile", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -508,10 +502,10 @@ test("drawCard: pioche reconstruit le deck depuis la défausse", () => {
   state.drawPile = [];
   state.drawPileCount = 0;
   const result = drawCard(state, "1");
-  assert(result !== null, "Doit réussir");
+  assert(result !== null, "Should succeed");
   assert(
     state.drawPile.length > 0 || state.players[0].hand.length === 8,
-    "Doit avoir pioché",
+    "Should have drawn",
   );
 });
 
@@ -519,7 +513,7 @@ test("drawCard: pioche reconstruit le deck depuis la défausse", () => {
 // MODE RANKED
 // ============================================================
 
-test("ranked: la partie continue après un gagnant", () => {
+test("ranked: the game goes on after a winner", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -535,13 +529,13 @@ test("ranked: la partie continue après un gagnant", () => {
   };
   state.players[0].hand = [playableCard];
   const result = playCard(state, "1", "test-card");
-  assert(result !== null, "Doit réussir");
-  assert(result!.ranking.length === 1, "Un joueur dans le ranking");
-  assert(result!.ranking[0] === "1", "A doit être premier");
-  assert(result!.status === GameStatus.IN_PROGRESS, "Partie doit continuer");
+  assert(result !== null, "Should succeed");
+  assert(result!.ranking.length === 1, "One player in the ranking");
+  assert(result!.ranking[0] === "1", "A should be first");
+  assert(result!.status === GameStatus.IN_PROGRESS, "Game should go on");
 });
 
-test("ranked: la partie se termine quand il reste 1 joueur", () => {
+test("ranked: the game ends when 1 player is left", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -556,12 +550,12 @@ test("ranked: la partie se termine quand il reste 1 joueur", () => {
   };
   state.players[0].hand = [playableCard];
   const result = playCard(state, "1", "test-card");
-  assert(result !== null, "Doit réussir");
-  assert(result!.status === GameStatus.FINISHED, "Partie doit être terminée");
-  assert(result!.winnerId === "1", "A doit être le gagnant");
+  assert(result !== null, "Should succeed");
+  assert(result!.status === GameStatus.FINISHED, "Game should be over");
+  assert(result!.winnerId === "1", "A should be the winner");
 });
 
-test("ranked: le classement est dans l'ordre de sortie", () => {
+test("ranked: the ranking is in finishing order", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -574,24 +568,24 @@ test("ranked: le classement est dans l'ordre de sortie", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "c1", color: "red", value: "3" }];
   playCard(state, "1", "c1");
-  assert(state.ranking[0] === "1", "A doit être 1er");
-  assert(state.status === GameStatus.IN_PROGRESS, "Partie continue");
+  assert(state.ranking[0] === "1", "A should be 1st");
+  assert(state.status === GameStatus.IN_PROGRESS, "Game goes on");
 
   state.currentColor = "red";
   state.players[1].hand = [{ id: "c2", color: "red", value: "7" }];
   state.players[1].isCurrentTurn = true;
   playCard(state, "2", "c2");
-  assert(state.ranking[1] === "2", "B doit être 2ème");
-  assert(state.ranking.length === 3, "Ranking complet");
-  assert(state.status === GameStatus.FINISHED, "Partie terminée");
-  assert(state.winnerId === "1", "A reste le gagnant");
+  assert(state.ranking[1] === "2", "B should be 2nd");
+  assert(state.ranking.length === 3, "Full ranking");
+  assert(state.status === GameStatus.FINISHED, "Game over");
+  assert(state.winnerId === "1", "A stays the winner");
 });
 
 // ============================================================
-// VICTOIRE CLASSIC
+// CLASSIC WIN
 // ============================================================
 
-test("classic: la partie se termine au premier gagnant", () => {
+test("classic: the game ends at the first winner", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -604,17 +598,20 @@ test("classic: la partie se termine au premier gagnant", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "c1", color: "red", value: "3" }];
   const result = playCard(state, "1", "c1");
-  assert(result !== null, "Doit réussir");
-  assert(result!.status === GameStatus.FINISHED, "Partie terminée");
-  assert(result!.winnerId === "1", "A gagne");
-  assert(result!.ranking.length === 1, "Ranking a 1 seul joueur en classic");
+  assert(result !== null, "Should succeed");
+  assert(result!.status === GameStatus.FINISHED, "Game over");
+  assert(result!.winnerId === "1", "A wins");
+  assert(
+    result!.ranking.length === 1,
+    "Ranking has a single player in classic",
+  );
 });
 
 // ============================================================
 // STACKING
 // ============================================================
 
-test("stacking none: draw2 fait piocher immédiatement", () => {
+test("stacking none: draw2 makes the next player draw right away", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -636,12 +633,12 @@ test("stacking none: draw2 fait piocher immédiatement", () => {
   playCard(state, "1", "d");
   assert(
     state.players[1].hand.length === bobBefore + 2,
-    "B doit piocher 2 immédiatement",
+    "B should draw 2 right away",
   );
-  assert(state.pendingDrawCount === 0, "pendingDrawCount doit rester 0");
+  assert(state.pendingDrawCount === 0, "pendingDrawCount should stay 0");
 });
 
-test("stacking same: draw2 accumule pendingDrawCount", () => {
+test("stacking same: draw2 adds up pendingDrawCount", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -661,11 +658,11 @@ test("stacking same: draw2 accumule pendingDrawCount", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "d1", color: "red", value: "draw2" }];
   playCard(state, "1", "d1");
-  assert(state.pendingDrawCount === 2, "pendingDrawCount doit être 2");
-  assert(state.players[1].isCurrentTurn === true, "Au tour de B");
+  assert(state.pendingDrawCount === 2, "pendingDrawCount should be 2");
+  assert(state.players[1].isCurrentTurn === true, "B's turn");
 });
 
-test("stacking same: B peut répondre avec un draw2", () => {
+test("stacking same: B can answer with a draw2", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -694,12 +691,12 @@ test("stacking same: B peut répondre avec un draw2", () => {
     { id: "extra", color: "green", value: "5" },
   ];
   const result = playCard(state, "2", "d2");
-  assert(result !== null, "B doit pouvoir jouer un draw2");
-  assert(state.pendingDrawCount === 4, "pendingDrawCount doit être 4");
-  assert(state.players[2].isCurrentTurn === true, "Au tour de C");
+  assert(result !== null, "B should be able to play a draw2");
+  assert(state.pendingDrawCount === 4, "pendingDrawCount should be 4");
+  assert(state.players[2].isCurrentTurn === true, "C's turn");
 });
 
-test("stacking same: B ne peut pas jouer une carte normale quand pendingDrawCount > 0", () => {
+test("stacking same: B cannot play a normal card when pendingDrawCount > 0", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -721,10 +718,10 @@ test("stacking same: B ne peut pas jouer une carte normale quand pendingDrawCoun
 
   state.players[1].hand = [{ id: "normal", color: "red", value: "3" }];
   const result = playCard(state, "2", "normal");
-  assert(result === null, "B ne doit pas pouvoir jouer une carte normale");
+  assert(result === null, "B must not be able to play a normal card");
 });
 
-test("stacking same: B ne peut pas stacker un wild_draw4 sur un draw2", () => {
+test("stacking same: B cannot stack a wild_draw4 on a draw2", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -749,13 +746,10 @@ test("stacking same: B ne peut pas stacker un wild_draw4 sur un draw2", () => {
 
   state.players[1].hand = [{ id: "wd", color: "wild", value: "wild_draw4" }];
   const result = playCard(state, "2", "wd", "blue");
-  assert(
-    result === null,
-    "B ne doit pas pouvoir stacker +4 sur +2 en mode same",
-  );
+  assert(result === null, "B must not be able to stack +4 on +2 in same mode");
 });
 
-test("stacking all: B peut stacker un wild_draw4 sur un draw2", () => {
+test("stacking all: B can stack a wild_draw4 on a draw2", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -784,11 +778,11 @@ test("stacking all: B peut stacker un wild_draw4 sur un draw2", () => {
     { id: "extra", color: "green", value: "1" },
   ];
   const result = playCard(state, "2", "wd", "blue");
-  assert(result !== null, "B doit pouvoir stacker +4 sur +2 en mode all");
-  assert(state.pendingDrawCount === 6, "pendingDrawCount doit être 6");
+  assert(result !== null, "B should be able to stack +4 on +2 in all mode");
+  assert(state.pendingDrawCount === 6, "pendingDrawCount should be 6");
 });
 
-test("stacking: drawCard pioche le pendingDrawCount total", () => {
+test("stacking: drawCard draws the whole pendingDrawCount", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -810,15 +804,15 @@ test("stacking: drawCard pioche le pendingDrawCount total", () => {
 
   const bobBefore = state.players[1].hand.length;
   drawCard(state, "2");
-  assert(state.players[1].hand.length === bobBefore + 2, "B doit piocher 2");
-  assert(state.pendingDrawCount === 0, "pendingDrawCount doit être reset à 0");
+  assert(state.players[1].hand.length === bobBefore + 2, "B should draw 2");
+  assert(state.pendingDrawCount === 0, "pendingDrawCount should be reset to 0");
 });
 
 // ============================================================
 // SEVEN ZERO RULE
 // ============================================================
 
-test("sevenZeroRule: 7 échange les mains entre deux joueurs", () => {
+test("sevenZeroRule: 7 swaps the hands of two players", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -848,26 +842,26 @@ test("sevenZeroRule: 7 échange les mains entre deux joueurs", () => {
 
   playCard(state, "1", "s7", undefined, "2");
 
-  // Après le swap, Alice a la main de Bob (moins la carte jouée)
+  // After the swap, Alice has Bob's hand (minus the played card)
   assert(
     state.players[0].hand.length === 2,
-    "A doit avoir 2 cartes (main de B)",
+    "A should have 2 cards (B's hand)",
   );
   assert(
     state.players[0].hand.some((c) => c.id === "b1"),
-    "A doit avoir la carte b1 de B",
+    "A should have B's card b1",
   );
   assert(
     state.players[1].hand.length === 1,
-    "B doit avoir 1 carte (main de A moins le 7)",
+    "B should have 1 card (A's hand minus the 7)",
   );
   assert(
     state.players[1].hand.some((c) => c.id === "a2"),
-    "B doit avoir la carte a2 de A",
+    "B should have A's card a2",
   );
 });
 
-test("sevenZeroRule: 7 refuse sans targetUserId", () => {
+test("sevenZeroRule: 7 refused without targetUserId", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -886,10 +880,10 @@ test("sevenZeroRule: 7 refuse sans targetUserId", () => {
   state.currentColor = "red";
   state.players[0].hand = [{ id: "s7", color: "red", value: "7" }];
   const result = playCard(state, "1", "s7");
-  assert(result === null, "Doit refuser 7 sans target");
+  assert(result === null, "Should refuse 7 without a target");
 });
 
-test("sevenZeroRule: 7 refuse target déconnecté", () => {
+test("sevenZeroRule: 7 refuses a disconnected target", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -910,10 +904,10 @@ test("sevenZeroRule: 7 refuse target déconnecté", () => {
   state.players[0].hand = [{ id: "s7", color: "red", value: "7" }];
   state.players[1].disconnected = true;
   const result = playCard(state, "1", "s7", undefined, "2");
-  assert(result === null, "Doit refuser target déconnecté");
+  assert(result === null, "Should refuse a disconnected target");
 });
 
-test("sevenZeroRule: 0 fait tourner les mains (direction 1)", () => {
+test("sevenZeroRule: 0 rotates the hands (direction 1)", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -941,22 +935,22 @@ test("sevenZeroRule: 0 fait tourner les mains (direction 1)", () => {
 
   playCard(state, "1", "z");
 
-  // Direction 1 : A reçoit main de C, B reçoit main de A, C reçoit main de B
+  // Direction 1: A gets C's hand, B gets A's hand, C gets B's hand
   assert(
     state.players[0].hand.some((c) => c.id === "c1"),
-    "A doit avoir la carte de C",
+    "A should have C's card",
   );
   assert(
     state.players[1].hand.some((c) => c.id === "a1"),
-    "B doit avoir la carte de A",
+    "B should have A's card",
   );
   assert(
     state.players[2].hand.some((c) => c.id === "b1"),
-    "C doit avoir la carte de B",
+    "C should have B's card",
   );
 });
 
-test("sevenZeroRule off: 7 et 0 sont des cartes normales", () => {
+test("sevenZeroRule off: 7 and 0 are normal cards", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -979,10 +973,10 @@ test("sevenZeroRule off: 7 et 0 sont des cartes normales", () => {
   ];
   const bobBefore = state.players[1].hand.length;
   const result = playCard(state, "1", "s7");
-  assert(result !== null, "Doit accepter 7 comme carte normale");
+  assert(result !== null, "Should accept 7 as a normal card");
   assert(
     state.players[1].hand.length === bobBefore,
-    "B ne doit pas avoir changé de main",
+    "B must not have changed hands",
   );
 });
 
@@ -990,7 +984,7 @@ test("sevenZeroRule off: 7 et 0 sont des cartes normales", () => {
 // JUMP IN
 // ============================================================
 
-test("jumpIn: permet de jouer hors tour avec carte identique", () => {
+test("jumpIn: allows playing out of turn with an identical card", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1008,18 +1002,18 @@ test("jumpIn: permet de jouer hors tour avec carte identique", () => {
   );
   state.topCard = { id: "top", color: "red", value: "5" };
   state.currentColor = "red";
-  // C'est le tour de A, mais C a la même carte que la topCard
+  // It is A's turn, but C has the same card as the topCard
   state.players[2].hand = [
     { id: "jump", color: "red", value: "5" },
     { id: "extra", color: "blue", value: "1" },
   ];
 
   const result = playCard(state, "3", "jump");
-  assert(result !== null, "C doit pouvoir jump-in");
-  assert(result!.topCard.id === "jump", "Top card doit être la carte de C");
+  assert(result !== null, "C should be able to jump in");
+  assert(result!.topCard.id === "jump", "Top card should be C's card");
 });
 
-test("jumpIn: refuse hors tour si carte pas identique", () => {
+test("jumpIn: refuses out of turn if the card is not identical", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1037,17 +1031,17 @@ test("jumpIn: refuse hors tour si carte pas identique", () => {
   );
   state.topCard = { id: "top", color: "red", value: "5" };
   state.currentColor = "red";
-  // Même couleur mais valeur différente
+  // Same color but different value
   state.players[2].hand = [{ id: "nojump", color: "red", value: "3" }];
 
   const result = playCard(state, "3", "nojump");
   assert(
     result === null,
-    "C ne doit pas pouvoir jump-in avec une carte différente",
+    "C must not be able to jump in with a different card",
   );
 });
 
-test("jumpIn off: refuse hors tour même avec carte identique", () => {
+test("jumpIn off: refuses out of turn even with an identical card", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1068,10 +1062,10 @@ test("jumpIn off: refuse hors tour même avec carte identique", () => {
   state.players[2].hand = [{ id: "jump", color: "red", value: "5" }];
 
   const result = playCard(state, "3", "jump");
-  assert(result === null, "C ne doit pas pouvoir jump-in si jumpIn est off");
+  assert(result === null, "C must not be able to jump in if jumpIn is off");
 });
 
-test("jumpIn: le tour reprend depuis le joueur qui jump-in", () => {
+test("jumpIn: the turn resumes from the player who jumped in", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1095,10 +1089,10 @@ test("jumpIn: le tour reprend depuis le joueur qui jump-in", () => {
   ];
 
   playCard(state, "3", "jump");
-  // Après le jump-in de C, le tour avance depuis C → direction 1 → A
+  // After C's jump-in, the turn moves on from C → direction 1 → A
   assert(
     state.players[0].isCurrentTurn === true,
-    "Après jump-in de C, au tour de A",
+    "After C's jump-in, A's turn",
   );
 });
 
@@ -1106,7 +1100,7 @@ test("jumpIn: le tour reprend depuis le joueur qui jump-in", () => {
 // BLUFF CHALLENGE
 // ============================================================
 
-test("bluffChallenge: wild_draw4 ne fait pas piocher immédiatement", () => {
+test("bluffChallenge: wild_draw4 does not make the next player draw right away", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1133,16 +1127,16 @@ test("bluffChallenge: wild_draw4 ne fait pas piocher immédiatement", () => {
 
   assert(
     state.players[1].hand.length === bobBefore,
-    "B ne doit PAS piocher immédiatement",
+    "B must NOT draw right away",
   );
-  assert(state.lastWildDraw4 !== undefined, "lastWildDraw4 doit être défini");
+  assert(state.lastWildDraw4 !== undefined, "lastWildDraw4 should be set");
   assert(
     state.lastWildDraw4!.playerId === "1",
-    "lastWildDraw4 doit référencer A",
+    "lastWildDraw4 should point to A",
   );
 });
 
-test("bluffChallenge: stocke hadMatchingColor = true si le joueur avait la couleur", () => {
+test("bluffChallenge: stores hadMatchingColor = true if the player had the color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1159,7 +1153,7 @@ test("bluffChallenge: stocke hadMatchingColor = true si le joueur avait la coule
   );
   state.topCard = { id: "top", color: "red", value: "5" };
   state.currentColor = "red";
-  // A a un +4 ET une carte rouge → il bluff
+  // A has a +4 AND a red card → they bluff
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
     { id: "redcard", color: "red", value: "3" },
@@ -1169,11 +1163,11 @@ test("bluffChallenge: stocke hadMatchingColor = true si le joueur avait la coule
 
   assert(
     state.lastWildDraw4!.hadMatchingColor === true,
-    "hadMatchingColor doit être true",
+    "hadMatchingColor should be true",
   );
 });
 
-test("bluffChallenge: stocke hadMatchingColor = false si le joueur n'avait pas la couleur", () => {
+test("bluffChallenge: stores hadMatchingColor = false if the player did not have the color", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1190,7 +1184,7 @@ test("bluffChallenge: stocke hadMatchingColor = false si le joueur n'avait pas l
   );
   state.topCard = { id: "top", color: "red", value: "5" };
   state.currentColor = "red";
-  // A a un +4 mais PAS de carte rouge → pas de bluff
+  // A has a +4 but NO red card → no bluff
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
     { id: "bluecard", color: "blue", value: "3" },
@@ -1200,11 +1194,11 @@ test("bluffChallenge: stocke hadMatchingColor = false si le joueur n'avait pas l
 
   assert(
     state.lastWildDraw4!.hadMatchingColor === false,
-    "hadMatchingColor doit être false",
+    "hadMatchingColor should be false",
   );
 });
 
-test("bluffChallenge: stocke previousColor", () => {
+test("bluffChallenge: stores previousColor", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1227,12 +1221,12 @@ test("bluffChallenge: stocke previousColor", () => {
 
   assert(
     state.lastWildDraw4!.previousColor === "red",
-    "previousColor doit être red",
+    "previousColor should be red",
   );
-  assert(state.currentColor === "green", "currentColor doit être green");
+  assert(state.currentColor === "green", "currentColor should be green");
 });
 
-test("bluffChallenge off: wild_draw4 fait piocher normalement", () => {
+test("bluffChallenge off: wild_draw4 makes the next player draw normally", () => {
   const state = createGame(
     [
       { id: "1", username: "A" },
@@ -1256,19 +1250,19 @@ test("bluffChallenge off: wild_draw4 fait piocher normalement", () => {
 
   assert(
     state.players[1].hand.length === bobBefore + 4,
-    "B doit piocher 4 immédiatement",
+    "B should draw 4 right away",
   );
   assert(
     state.lastWildDraw4 === undefined,
-    "lastWildDraw4 doit rester undefined",
+    "lastWildDraw4 should stay undefined",
   );
 });
 
 // ============================================================
-// COUP REFUSÉ = ÉTAT INCHANGÉ
+// REFUSED MOVE = UNCHANGED STATE
 // ============================================================
 
-// Photo de tout ce qu'un coup peut modifier
+// Snapshot of everything a move can change
 function snapshot(state: InternalGameState) {
   return {
     hands: state.players.map((p) => p.hand.map((c) => c.id).join(",")),
@@ -1287,20 +1281,17 @@ function assertUnchanged(
   state: InternalGameState,
 ) {
   const after = snapshot(state);
-  assert(before.topCard === after.topCard, "La carte du dessus a changé");
-  assert(before.discard === after.discard, "La défausse a changé");
-  assert(before.current === after.current, "Le tour a changé");
-  assert(before.color === after.color, "La couleur courante a changé");
-  assert(before.direction === after.direction, "La direction a changé");
-  assert(before.pending === after.pending, "pendingDrawCount a changé");
-  assert(
-    before.lastWildDraw4 === after.lastWildDraw4,
-    "lastWildDraw4 a changé",
-  );
+  assert(before.topCard === after.topCard, "The top card changed");
+  assert(before.discard === after.discard, "The discard pile changed");
+  assert(before.current === after.current, "The turn changed");
+  assert(before.color === after.color, "The current color changed");
+  assert(before.direction === after.direction, "The direction changed");
+  assert(before.pending === after.pending, "pendingDrawCount changed");
+  assert(before.lastWildDraw4 === after.lastWildDraw4, "lastWildDraw4 changed");
   for (let i = 0; i < before.hands.length; i++) {
     assert(
       before.hands[i] === after.hands[i],
-      `La main du joueur ${i + 1} a changé`,
+      `The hand of player ${i + 1} changed`,
     );
   }
 }
@@ -1325,51 +1316,51 @@ function auditGame(nbPlayers = 3) {
   return state;
 }
 
-test("audit: joker sans couleur → refusé, rien ne change", () => {
+test("audit: wild without a color → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "w", color: "wild", value: "wild" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "w") === null, "Doit refuser");
+  assert(playCard(state, "1", "w") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: joker avec une couleur invalide → refusé, rien ne change", () => {
+test("audit: wild with an invalid color → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "w", color: "wild", value: "wild" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "w", "purple") === null, "Doit refuser");
+  assert(playCard(state, "1", "w", "purple") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: +4 sans couleur → refusé, rien ne change", () => {
+test("audit: +4 without a color → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "wd") === null, "Doit refuser");
+  assert(playCard(state, "1", "wd") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: +4 avec une couleur invalide → refusé, rien ne change", () => {
+test("audit: +4 with an invalid color → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "wd", "purple") === null, "Doit refuser");
+  assert(playCard(state, "1", "wd", "purple") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: +4 avec la couleur 'wild' → refusé", () => {
+test("audit: +4 with the color 'wild' → refused", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
@@ -1378,33 +1369,33 @@ test("audit: +4 avec la couleur 'wild' → refusé", () => {
   const before = snapshot(state);
   assert(
     playCard(state, "1", "wd", "wild") === null,
-    "« wild » n'est pas une couleur jouable",
+    "'wild' is not a playable color",
   );
   assertUnchanged(before, state);
 });
 
-test("audit: +4 avec une couleur valide → accepté", () => {
+test("audit: +4 with a valid color → accepted", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "wd", color: "wild", value: "wild_draw4" },
     { id: "keep", color: "blue", value: "1" },
   ];
-  assert(playCard(state, "1", "wd", "green") !== null, "Doit accepter green");
-  assert(state.currentColor === "green", "La couleur doit être green");
+  assert(playCard(state, "1", "wd", "green") !== null, "Should accept green");
+  assert(state.currentColor === "green", "The color should be green");
 });
 
-test("audit: 7 sans cible → refusé, rien ne change", () => {
+test("audit: 7 without a target → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "s7", color: "red", value: "7" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "s7") === null, "Doit refuser");
+  assert(playCard(state, "1", "s7") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: 7 avec une cible déconnectée → refusé, rien ne change", () => {
+test("audit: 7 with a disconnected target → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "s7", color: "red", value: "7" },
@@ -1412,22 +1403,22 @@ test("audit: 7 avec une cible déconnectée → refusé, rien ne change", () => 
   ];
   state.players[1].disconnected = true;
   const before = snapshot(state);
-  assert(playCard(state, "1", "s7", undefined, "2") === null, "Doit refuser");
+  assert(playCard(state, "1", "s7", undefined, "2") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: 7 qui se vise lui-même → refusé, rien ne change", () => {
+test("audit: 7 that targets itself → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "s7", color: "red", value: "7" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "s7", undefined, "1") === null, "Doit refuser");
+  assert(playCard(state, "1", "s7", undefined, "1") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: 7 avec une cible inconnue → refusé, rien ne change", () => {
+test("audit: 7 with an unknown target → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "s7", color: "red", value: "7" },
@@ -1435,58 +1426,58 @@ test("audit: 7 avec une cible inconnue → refusé, rien ne change", () => {
   ];
   const before = snapshot(state);
   assert(
-    playCard(state, "1", "s7", undefined, "inconnu") === null,
-    "Doit refuser",
+    playCard(state, "1", "s7", undefined, "unknown") === null,
+    "Should refuse",
   );
   assertUnchanged(before, state);
 });
 
-test("audit: 7 avec une cible valide → accepté, les mains sont échangées", () => {
+test("audit: 7 with a valid target → accepted, the hands are swapped", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "s7", color: "red", value: "7" },
     { id: "a1", color: "blue", value: "1" },
   ];
   state.players[1].hand = [{ id: "b1", color: "green", value: "2" }];
-  assert(playCard(state, "1", "s7", undefined, "2") !== null, "Doit accepter");
+  assert(playCard(state, "1", "s7", undefined, "2") !== null, "Should accept");
   assert(
     state.players[0].hand.some((c) => c.id === "b1"),
-    "A doit avoir la main de B",
+    "A should have B's hand",
   );
   assert(
     state.players[1].hand.some((c) => c.id === "a1"),
-    "B doit avoir la main de A",
+    "B should have A's hand",
   );
 });
 
-test("audit: carte invalide → refusée, rien ne change", () => {
+test("audit: invalid card → refused, nothing changes", () => {
   const state = auditGame();
   state.players[0].hand = [
     { id: "bad", color: "blue", value: "3" },
     { id: "keep", color: "green", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "1", "bad") === null, "Doit refuser");
+  assert(playCard(state, "1", "bad") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
 // ---------------- Jump-in ----------------
 
-test("audit: jump-in avec une carte différente → refusé, le tour ne bouge pas", () => {
+test("audit: jump-in with a different card → refused, the turn does not move", () => {
   const state = auditGame();
-  // C'est le tour de A ; C tente de couper avec une carte pas identique
+  // It is A's turn; C tries to jump in with a card that is not identical
   state.players[2].hand = [
     { id: "nope", color: "red", value: "3" },
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "3", "nope") === null, "Doit refuser");
+  assert(playCard(state, "3", "nope") === null, "Should refuse");
   assertUnchanged(before, state);
-  assert(state.players[0].isCurrentTurn, "Le tour doit rester à A");
-  assert(!state.players[2].isCurrentTurn, "C ne doit pas avoir pris le tour");
+  assert(state.players[0].isCurrentTurn, "The turn should stay with A");
+  assert(!state.players[2].isCurrentTurn, "C must not have taken the turn");
 });
 
-test("audit: jump-in avec un joker identique mais sans couleur → refusé, le tour ne bouge pas", () => {
+test("audit: jump-in with an identical wild but no color → refused, the turn does not move", () => {
   const state = auditGame();
   state.topCard = { id: "topw", color: "wild", value: "wild" };
   state.currentColor = "red";
@@ -1495,12 +1486,12 @@ test("audit: jump-in avec un joker identique mais sans couleur → refusé, le t
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "3", "w2") === null, "Doit refuser");
+  assert(playCard(state, "3", "w2") === null, "Should refuse");
   assertUnchanged(before, state);
-  assert(state.players[0].isCurrentTurn, "Le tour doit rester à A");
+  assert(state.players[0].isCurrentTurn, "The turn should stay with A");
 });
 
-test("audit: jump-in avec un 7 identique mais sans cible → refusé, le tour ne bouge pas", () => {
+test("audit: jump-in with an identical 7 but no target → refused, the turn does not move", () => {
   const state = auditGame();
   state.topCard = { id: "top7", color: "red", value: "7" };
   state.currentColor = "red";
@@ -1509,12 +1500,12 @@ test("audit: jump-in avec un 7 identique mais sans cible → refusé, le tour ne
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "3", "s7") === null, "Doit refuser");
+  assert(playCard(state, "3", "s7") === null, "Should refuse");
   assertUnchanged(before, state);
-  assert(state.players[0].isCurrentTurn, "Le tour doit rester à A");
+  assert(state.players[0].isCurrentTurn, "The turn should stay with A");
 });
 
-test("audit: jump-in désactivé → refusé, le tour ne bouge pas", () => {
+test("audit: jump-in turned off → refused, the turn does not move", () => {
   const state = auditGame();
   state.settings = { ...AUDIT_SETTINGS, jumpIn: false };
   state.players[2].hand = [
@@ -1522,28 +1513,28 @@ test("audit: jump-in désactivé → refusé, le tour ne bouge pas", () => {
     { id: "keep", color: "blue", value: "1" },
   ];
   const before = snapshot(state);
-  assert(playCard(state, "3", "same") === null, "Doit refuser");
+  assert(playCard(state, "3", "same") === null, "Should refuse");
   assertUnchanged(before, state);
 });
 
-test("audit: jump-in valide → accepté, le tour repart du joueur qui coupe", () => {
+test("audit: valid jump-in → accepted, the turn starts again from the player who jumped in", () => {
   const state = auditGame();
   state.players[2].hand = [
     { id: "same", color: "red", value: "5" },
     { id: "keep", color: "blue", value: "1" },
   ];
-  assert(playCard(state, "3", "same") !== null, "Doit accepter");
-  assert(state.topCard.id === "same", "La carte de C doit être sur la table");
-  assert(state.players[0].isCurrentTurn, "Après C, le tour revient à A");
-  assert(!state.players[1].isCurrentTurn, "B a été sauté");
+  assert(playCard(state, "3", "same") !== null, "Should accept");
+  assert(state.topCard.id === "same", "C's card should be on the table");
+  assert(state.players[0].isCurrentTurn, "After C, the turn comes back to A");
+  assert(!state.players[1].isCurrentTurn, "B was skipped");
 });
 
 // ============================================================
-// RÉSULTATS
+// RESULTS
 // ============================================================
 
 // ============================================================
-// BLUFF CHALLENGE - +4 EN ATTENTE
+// BLUFF CHALLENGE - PENDING +4
 // ============================================================
 
 function setupPendingWildDraw4(jumpIn = false): InternalGameState {
@@ -1567,45 +1558,48 @@ function setupPendingWildDraw4(jumpIn = false): InternalGameState {
   return state;
 }
 
-test("bluff: la cible ne peut pas jouer une carte au lieu de répondre au +4", () => {
+test("bluff: the target cannot play a card instead of answering the +4", () => {
   const state = setupPendingWildDraw4();
-  assert(!!state.lastWildDraw4, "le +4 doit être en attente");
-  assert(state.players[1].isCurrentTurn, "c'est à la cible (B) de répondre");
+  assert(!!state.lastWildDraw4, "the +4 should be pending");
+  assert(
+    state.players[1].isCurrentTurn,
+    "it is up to the target (B) to answer",
+  );
 
   state.players[1].hand.push({ id: "r5", color: "red", value: "5" });
   const handSize = state.players[1].hand.length;
   const result = playCard(state, "2", "r5");
 
-  assert(result === null, "le coup doit être refusé");
-  assert(state.players[1].hand.length === handSize, "la main de B est intacte");
-  assert(!!state.lastWildDraw4, "le +4 est toujours en attente");
+  assert(result === null, "the move should be refused");
+  assert(state.players[1].hand.length === handSize, "B's hand is untouched");
+  assert(!!state.lastWildDraw4, "the +4 is still pending");
 });
 
-test("bluff: la cible ne peut pas piocher une carte au lieu de répondre au +4", () => {
+test("bluff: the target cannot draw a card instead of answering the +4", () => {
   const state = setupPendingWildDraw4();
   const handSize = state.players[1].hand.length;
 
-  assert(drawCard(state, "2") === null, "la pioche doit être refusée");
-  assert(state.players[1].hand.length === handSize, "B n'a pas pioché");
-  assert(state.players[1].isCurrentTurn, "c'est toujours à B de répondre");
+  assert(drawCard(state, "2") === null, "the draw should be refused");
+  assert(state.players[1].hand.length === handSize, "B did not draw");
+  assert(state.players[1].isCurrentTurn, "it is still up to B to answer");
 });
 
-test("bluff: pas de jump-in sur un +4 en attente", () => {
+test("bluff: no jump-in on a pending +4", () => {
   const state = setupPendingWildDraw4(true);
   state.players[2].hand.push({ id: "w4b", color: "wild", value: "wild_draw4" });
 
   assert(
     playCard(state, "3", "w4b", "blue") === null,
-    "le jump-in doit être refusé",
+    "the jump-in should be refused",
   );
   assert(
     state.lastWildDraw4?.playerId === "1",
-    "le +4 en attente n'est pas écrasé",
+    "the pending +4 is not overwritten",
   );
 });
 
 // ============================================================
-// REGLE 7-0 - DERNIERE CARTE
+// 7-0 RULE - LAST CARD
 // ============================================================
 
 function setupSevenZero(mode: GameMode): InternalGameState {
@@ -1629,50 +1623,50 @@ function setupSevenZero(mode: GameMode): InternalGameState {
   return state;
 }
 
-test("7-0: poser un 7 en dernière carte fait gagner, sans échange", () => {
+test("7-0: playing a 7 as the last card wins, without a swap", () => {
   const state = setupSevenZero(GameMode.CLASSIC);
   state.players[0].hand = [{ id: "r7", color: "red", value: "7" }];
   const bHand = state.players[1].hand.length;
 
   playCard(state, "1", "r7", undefined, "2");
 
-  assert(state.status === GameStatus.FINISHED, "la partie doit être finie");
-  assert(state.winnerId === "1", "A doit gagner");
-  assert(state.players[0].hand.length === 0, "A n'a plus de carte");
-  assert(state.players[1].hand.length === bHand, "la main de B est intacte");
+  assert(state.status === GameStatus.FINISHED, "the game should be over");
+  assert(state.winnerId === "1", "A should win");
+  assert(state.players[0].hand.length === 0, "A has no cards left");
+  assert(state.players[1].hand.length === bHand, "B's hand is untouched");
 });
 
-test("7-0: poser un 0 en dernière carte fait gagner, sans rotation", () => {
+test("7-0: playing a 0 as the last card wins, without a rotation", () => {
   const state = setupSevenZero(GameMode.CLASSIC);
   state.players[0].hand = [{ id: "r0", color: "red", value: "0" }];
   const hands = state.players.map((p) => p.hand.length);
 
   playCard(state, "1", "r0");
 
-  assert(state.status === GameStatus.FINISHED, "la partie doit être finie");
-  assert(state.winnerId === "1", "A doit gagner");
+  assert(state.status === GameStatus.FINISHED, "the game should be over");
+  assert(state.winnerId === "1", "A should win");
   assert(
     state.players.every((p, i) => i === 0 || p.hand.length === hands[i]),
-    "les mains des autres sont intactes",
+    "the other hands are untouched",
   );
 });
 
-test("7-0: en ranked, un 7 en dernière carte classe le joueur sans échange", () => {
+test("7-0: in ranked, a 7 as the last card ranks the player without a swap", () => {
   const state = setupSevenZero(GameMode.RANKED);
   state.players[0].hand = [{ id: "r7", color: "red", value: "7" }];
   const bHand = state.players[1].hand.length;
 
   playCard(state, "1", "r7", undefined, "2");
 
-  assert(state.ranking[0] === "1", "A doit être classé premier");
-  assert(state.players[1].hand.length === bHand, "la main de B est intacte");
+  assert(state.ranking[0] === "1", "A should be ranked first");
+  assert(state.players[1].hand.length === bHand, "B's hand is untouched");
   assert(
     state.status === GameStatus.IN_PROGRESS,
-    "la partie continue entre B et C",
+    "the game goes on between B and C",
   );
 });
 
-test("7-0: avec plusieurs cartes, le 7 échange toujours les mains", () => {
+test("7-0: with several cards, the 7 still swaps the hands", () => {
   const state = setupSevenZero(GameMode.CLASSIC);
   state.players[0].hand = [
     { id: "r7", color: "red", value: "7" },
@@ -1682,8 +1676,8 @@ test("7-0: avec plusieurs cartes, le 7 échange toujours les mains", () => {
 
   playCard(state, "1", "r7", undefined, "2");
 
-  assert(state.players[0].hand.length === bHand, "A récupère la main de B");
-  assert(state.players[1].hand.length === 1, "B récupère le bleu 1 de A");
+  assert(state.players[0].hand.length === bHand, "A gets B's hand");
+  assert(state.players[1].hand.length === 1, "B gets A's blue 1");
 });
 
 // ============================================================
@@ -1711,38 +1705,38 @@ function setupStackingBluff(): InternalGameState {
   return state;
 }
 
-test("stacking+bluff: un +4 posé sur un +2 s'ajoute à la pile, sans bluff", () => {
+test("stacking+bluff: a +4 played on a +2 adds to the stack, without a bluff", () => {
   const state = setupStackingBluff();
   state.players[0].hand.push({ id: "d2", color: "red", value: "draw2" });
   state.players[1].hand.push({ id: "w4", color: "wild", value: "wild_draw4" });
 
   playCard(state, "1", "d2");
-  assert(state.pendingDrawCount === 2, "la pile doit valoir 2");
+  assert(state.pendingDrawCount === 2, "the stack should be 2");
   playCard(state, "2", "w4", "blue");
 
-  assert(state.lastWildDraw4 === undefined, "pas de fenêtre de bluff");
-  assert(state.pendingDrawCount === 6, "la pile doit valoir 6");
-  assert(state.players[2].isCurrentTurn, "c'est à C de répondre à la pile");
+  assert(state.lastWildDraw4 === undefined, "no bluff window");
+  assert(state.pendingDrawCount === 6, "the stack should be 6");
+  assert(state.players[2].isCurrentTurn, "it is up to C to answer the stack");
 
   const cHand = state.players[2].hand.length;
   drawCard(state, "3");
-  assert(state.players[2].hand.length === cHand + 6, "C pioche toute la pile");
-  assert(state.pendingDrawCount === 0, "la pile est vidée");
+  assert(state.players[2].hand.length === cHand + 6, "C draws the whole stack");
+  assert(state.pendingDrawCount === 0, "the stack is emptied");
 });
 
-test("stacking+bluff: un +4 hors pile ouvre toujours la fenêtre de bluff", () => {
+test("stacking+bluff: a +4 outside a stack always opens the bluff window", () => {
   const state = setupStackingBluff();
   state.players[0].hand.push({ id: "w4", color: "wild", value: "wild_draw4" });
 
   playCard(state, "1", "w4", "blue");
 
-  assert(!!state.lastWildDraw4, "la fenêtre de bluff doit être ouverte");
-  assert(state.pendingDrawCount === 0, "pas de pile en cours");
-  assert(state.players[1].isCurrentTurn, "c'est à B de répondre au +4");
+  assert(!!state.lastWildDraw4, "the bluff window should be open");
+  assert(state.pendingDrawCount === 0, "no running stack");
+  assert(state.players[1].isCurrentTurn, "it is up to B to answer the +4");
 });
 
 // ============================================================
-// ACTIONS NOTEES (lastActions)
+// RECORDED ACTIONS (lastActions)
 // ============================================================
 
 function setupActions(
@@ -1770,7 +1764,7 @@ function setupActions(
   return state;
 }
 
-test("actions: une carte jouée est notée avec un seq croissant", () => {
+test("actions: a played card is recorded with an increasing seq", () => {
   const state = setupActions();
   state.players[0].hand.push({ id: "r3", color: "red", value: "3" });
   state.players[1].hand.push({ id: "r4", color: "red", value: "4" });
@@ -1779,13 +1773,16 @@ test("actions: une carte jouée est notée avec un seq croissant", () => {
   playCard(state, "2", "r4");
 
   const [a, b] = state.pendingActions;
-  assert(a.type === "card_played" && a.userId === "1", "A a joué");
-  assert(a.type === "card_played" && a.card.id === "r3", "la carte est notée");
-  assert(b.type === "card_played" && b.userId === "2", "puis B a joué");
-  assert(b.seq === a.seq + 1, "les seq se suivent");
+  assert(a.type === "card_played" && a.userId === "1", "A played");
+  assert(
+    a.type === "card_played" && a.card.id === "r3",
+    "the card is recorded",
+  );
+  assert(b.type === "card_played" && b.userId === "2", "then B played");
+  assert(b.seq === a.seq + 1, "the seqs follow each other");
 });
 
-test("actions: un +2 sans stacking note la carte puis la pioche du suivant", () => {
+test("actions: a +2 without stacking records the card then the next player's draw", () => {
   const state = setupActions();
   state.players[0].hand.push({ id: "d2", color: "red", value: "draw2" });
   const bHand = [...state.players[1].hand];
@@ -1793,19 +1790,19 @@ test("actions: un +2 sans stacking note la carte puis la pioche du suivant", () 
   playCard(state, "1", "d2");
 
   const [played, drawn] = state.pendingActions;
-  assert(played.type === "card_played", "d'abord la carte jouée");
-  assert(drawn.type === "cards_drawn", "puis la pioche");
+  assert(played.type === "card_played", "first the played card");
+  assert(drawn.type === "cards_drawn", "then the draw");
   if (drawn.type !== "cards_drawn") return;
-  assert(drawn.userId === "2" && drawn.count === 2, "B pioche 2 cartes");
-  assert(drawn.reason === "draw2", "raison draw2");
+  assert(drawn.userId === "2" && drawn.count === 2, "B draws 2 cards");
+  assert(drawn.reason === "draw2", "draw2 reason");
   assert(
     drawn.cards!.every((c) => !bHand.includes(c)) &&
       drawn.cards!.every((c) => state.players[1].hand.includes(c)),
-    "les cartes notées sont celles ajoutées à la main de B",
+    "the recorded cards are the ones added to B's hand",
   );
 });
 
-test("actions: la couleur choisie d'un joker est notée", () => {
+test("actions: a wild's chosen color is recorded", () => {
   const state = setupActions();
   state.players[0].hand.push({ id: "w", color: "wild", value: "wild" });
   playCard(state, "1", "w", "green");
@@ -1816,35 +1813,35 @@ test("actions: la couleur choisie d'un joker est notée", () => {
   );
 });
 
-test("actions: un 7 en règle 7-0 note la cible et l'échange", () => {
+test("actions: a 7 with the 7-0 rule records the target and the swap", () => {
   const state = setupActions({ sevenZeroRule: true });
   state.players[0].hand.push({ id: "r7", color: "red", value: "7" });
   playCard(state, "1", "r7", undefined, "3");
   const [played, swapped] = state.pendingActions;
   assert(
     played.type === "card_played" && played.targetUserId === "3",
-    "la cible du 7 est notée",
+    "the target of the 7 is recorded",
   );
   assert(
     swapped.type === "hands_swapped" &&
       swapped.userId === "1" &&
       swapped.targetUserId === "3",
-    "l'échange A <-> C est noté",
+    "the A <-> C swap is recorded",
   );
 });
 
-test("actions: pioche volontaire, pile et AFK ont chacune leur raison", () => {
+test("actions: voluntary draw, stack and AFK each have their reason", () => {
   const voluntary = setupActions();
   drawCard(voluntary, "1");
   const v = voluntary.pendingActions[0];
   assert(
     v.type === "cards_drawn" && v.reason === "voluntary" && v.count === 1,
-    "pioche volontaire d'une carte",
+    "voluntary draw of one card",
   );
   assert(
     v.type === "cards_drawn" &&
       v.cards![0] === voluntary.players[0].hand.at(-1),
-    "la carte notée est celle piochée",
+    "the recorded card is the drawn one",
   );
 
   const stack = setupActions({ stacking: "all" });
@@ -1854,7 +1851,7 @@ test("actions: pioche volontaire, pile et AFK ont chacune leur raison", () => {
   const s = stack.pendingActions.at(-1)!;
   assert(
     s.type === "cards_drawn" && s.reason === "stack" && s.count === 2,
-    "B subit la pile de 2",
+    "B takes the stack of 2",
   );
 
   const afk = setupActions();
@@ -1862,11 +1859,11 @@ test("actions: pioche volontaire, pile et AFK ont chacune leur raison", () => {
   const f = afk.pendingActions[0];
   assert(
     f.type === "cards_drawn" && f.reason === "afk" && f.auto === true,
-    "pioche AFK marquée auto",
+    "AFK draw marked auto",
   );
 });
 
-test("actions: le gagnant est noté comme fini, rang 1", () => {
+test("actions: the winner is recorded as finished, rank 1", () => {
   const state = setupActions();
   state.players[0].hand = [{ id: "last", color: "red", value: "3" }];
   playCard(state, "1", "last");
@@ -1875,7 +1872,7 @@ test("actions: le gagnant est noté comme fini, rang 1", () => {
     finished.type === "player_finished" &&
       finished.userId === "1" &&
       finished.rank === 1,
-    "A a fini premier",
+    "A finished first",
   );
 });
 

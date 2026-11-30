@@ -26,17 +26,17 @@ export function createDeck(): Card[] {
   const deck: Card[] = [];
 
   for (const color of COLORS) {
-    // Un seul 0 par couleur
+    // A single 0 per color
     deck.push(createCard(color, "0"));
 
-    // Deux de chaque 1-9
+    // Two of each 1-9
     for (const value of NUMBERED_VALUES) {
       if (value === "0") continue;
       deck.push(createCard(color, value));
       deck.push(createCard(color, value));
     }
 
-    // Deux de chaque action
+    // Two of each action
     for (const value of ACTION_VALUES) {
       deck.push(createCard(color, value));
       deck.push(createCard(color, value));
@@ -53,7 +53,7 @@ export function createDeck(): Card[] {
   return deck;
 }
 
-// Algo de Fisher-Yates
+// Fisher-Yates algorithm
 export function shuffleDeck(deck: Card[]): Card[] {
   const shuffled = [...deck];
   for (let i = shuffled.length - 1; i > 0; i--) {

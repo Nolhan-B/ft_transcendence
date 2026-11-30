@@ -87,10 +87,10 @@ model Match {
   players   String[]
   ranking   String[]
   winnerId  String
-  // Pseudos au moment de la partie, dans l'ordre de players (bots compris :
-  // ils n'ont pas de compte, et un compte supprime garde ainsi un nom)
+  // Usernames at the time of the game, in the order of players (bots included:
+  // they have no account, and a deleted account keeps a name this way)
   playerNames String[] @default([])
-  // Partie ranked : [{ userId, oldElo, newElo }] ; vide en classic
+  // Ranked game: [{ userId, oldElo, newElo }]; empty in classic
   eloChanges  Json     @default("[]")
   chatLog   Json     @default("[]")
   moveLog   Json     @default("[]")

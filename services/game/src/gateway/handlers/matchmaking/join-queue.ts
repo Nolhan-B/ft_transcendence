@@ -20,7 +20,7 @@ export async function handleJoinQueue(ctx: GatewayContext): Promise<void> {
     return;
   }
 
-  // La file remplace la room ou il attendait
+  // The queue replaces the room they were waiting in
   leaveOtherRooms(ctx);
 
   ctx.queueManager.join({

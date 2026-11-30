@@ -26,7 +26,7 @@ function Leaderboard() {
     const res = await fetch("/api/user/leaderboard/me", {
       credentials: "include",
     });
-    if (!res.ok) return; // 401 (pas connecté) ou 404 : on n'affiche rien
+    if (!res.ok) return; // 401 (not logged in) or 404: show nothing
     setMyRank(await res.json());
   }
 

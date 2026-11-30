@@ -24,14 +24,14 @@ export async function handleJoinGame(
     ctx.disconnectTimers.delete(key);
   }
 
-  // Plus d'etats d'une autre partie sur ce socket (ancienne partie, spectateur)
+  // No more states from another game on this socket (old game, spectator)
   leaveOtherGames(ctx, msg.gameId);
 
   if (!ctx.rooms.has(msg.gameId)) {
     ctx.rooms.set(msg.gameId, new Set());
   }
-  // Un meme socket peut renvoyer join_game (retour sur sa partie apres une
-  // autre) : une seule entree, sinon chaque evenement arriverait en double
+  // The same socket may send join_game again (back to its game after
+  // another one): a single entry, otherwise every event would arrive twice
   const clients = ctx.rooms.get(msg.gameId)!;
   for (const client of clients) {
     if (client.socket === ctx.socket) clients.delete(client);
@@ -54,15 +54,15 @@ export async function handleJoinGame(
     continueTurn(ctx, game);
   }
 
-  // Retour apres une coupure : tout le monde doit le voir sortir de
-  // reconnecting, l'etat part donc a toute la salle (lui compris)
+  // Back after a disconnection: everyone must see them leave
+  // reconnecting, so the state goes to the whole room (them included)
   if (pending) {
     ctx.broadCastStateToRoom(game.id, game);
     return;
   }
 
-  // Apres le demarrage du chrono : l'etat envoye contient le temps restant
-  // (a la reconnexion, celui du chrono deja en cours, pas 20 s)
+  // After the timer starts: the state sent holds the time left
+  // (on reconnection, that of the timer already running, not 20 s)
   const playerGameState = filterStateForPlayer(
     game,
     ctx.userId,

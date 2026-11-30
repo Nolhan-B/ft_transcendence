@@ -10,11 +10,11 @@ export interface Room {
   mode: GameMode;
   settings: GameSettings;
   createdAt: Date;
-  // Joueurs invites par un membre : ils entrent sans le mot de passe
+  // Players invited by a member: they enter without the password
   invited: Set<string>;
 }
 
-// Une room n'a jamais plus d'invites que ca (un membre qui spamme)
+// A room never has more invites than this (a spamming member)
 const MAX_INVITED = 50;
 
 export class RoomManager {
@@ -115,8 +115,8 @@ export class RoomManager {
     room.settings = settings;
   }
 
-  // Un membre de la room invite un joueur : il pourra entrer sans le mot de
-  // passe (le membre le connait, il pourrait aussi bien le lui donner)
+  // A room member invites a player: they can enter without the
+  // password (the member knows it, they could just as well give it)
   invite(
     code: string,
     memberId: string,

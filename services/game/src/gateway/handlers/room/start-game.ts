@@ -19,7 +19,7 @@ export function handleStartGame(
     ctx.sendError(ctx.socket, "Need at least 2 players");
     return;
   }
-  // Personne ne joue deux parties en meme temps
+  // Nobody plays two games at the same time
   const busy = room.players.find((p) => isPlayingAGame(ctx, p.id));
   if (busy) {
     ctx.sendError(ctx.socket, `${busy.username} is already in a game`);

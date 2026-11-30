@@ -35,8 +35,8 @@ export async function handleDrawCard(
 
   ctx.afkCounts.set(`${game.id}:${ctx.userId}`, 0);
 
-  // Effets d'abord (chrono, bot), envoi ensuite : l'etat diffuse contient
-  // ainsi le chrono du joueur suivant. Ne fait rien si la partie est finie
+  // Effects first (timer, bot), then send: the broadcast state thus holds
+  // the next player's timer. Does nothing if the game is over
   continueTurn(ctx, updatedState);
   ctx.broadCastStateToRoom(updatedState.id, updatedState);
 

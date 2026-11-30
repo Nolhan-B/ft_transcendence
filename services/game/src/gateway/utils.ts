@@ -12,8 +12,8 @@ import { InternalGameState, LiveStateFields } from "../engine/game-state.js";
 import { Room } from "../managers/room.manager.js";
 import type { RoomInfo } from "shared";
 
-// Bornes d'une partie : au-dela de 15 joueurs le paquet (108 cartes) ne suffit
-// plus a distribuer 7 cartes chacun, et createGame plante
+// Game size limits: above 15 players the deck (108 cards) is not enough
+// to deal 7 cards each, and createGame crashes
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const ROOM_NAME_MAX_LENGTH = 50;
@@ -26,8 +26,8 @@ const BOOLEAN_SETTINGS = [
   "unoCallout",
 ] as const;
 
-// Settings incomplets ou faux = regles cassees (ex : stacking absent, un +2
-// pouvait etre ignore). On exige l'objet complet, avec les bons types
+// Missing or wrong settings = broken rules (e.g. stacking missing, a +2
+// could be ignored). We require the full object, with the right types
 export function isValidSettings(raw: unknown): raw is GameSettings {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return false;
@@ -36,7 +36,7 @@ export function isValidSettings(raw: unknown): raw is GameSettings {
   return BOOLEAN_SETTINGS.every((key) => typeof s[key] === "boolean");
 }
 
-// Copie limitee aux champs connus : les cles en trop ne sont pas stockees
+// Copy limited to known fields: extra keys are not stored
 export function pickSettings(s: GameSettings): GameSettings {
   return {
     stacking: s.stacking,
@@ -47,8 +47,8 @@ export function pickSettings(s: GameSettings): GameSettings {
   };
 }
 
-// Cle des fenetres UNO : par partie ET par joueur (un userId seul pouvait
-// melanger deux parties, ex : fenetre pas encore expiree d'une partie finie)
+// Key of the UNO windows: per game AND per player (a userId alone could
+// mix two games, e.g. a window not expired yet from a finished game)
 export function unoKey(gameId: string, userId: string): string {
   return `${gameId}:${userId}`;
 }
@@ -57,7 +57,7 @@ export function sendError(socket: WebSocket, message: string): void {
   socket.send(JSON.stringify({ type: "error", message }));
 }
 
-// Champs calcules au moment de l'envoi par le gateway (chronos, sockets)
+// Fields computed by the gateway when sending (timers, sockets)
 export type LiveState = Pick<GameState, LiveStateFields>;
 
 export const NO_LIVE_STATE: LiveState = {
@@ -75,7 +75,7 @@ export function filterStateForPlayer(
 ): GameState {
   return {
     ...live,
-    // Les cartes piochees ne sont visibles que par celui qui les pioche
+    // Drawn cards are only visible to the player who draws them
     lastActions: game.lastActions.map((action) =>
       action.type === "cards_drawn" && action.userId !== userId
         ? { ...action, cards: undefined }
