@@ -87,6 +87,14 @@ jobs:
     name: Build & Validate Docker Stack
     runs-on: ubuntu-latest
     needs: lint
+    # The production stack, like "make up" (what an evaluator runs). Without
+    # this, every "docker compose" here also loaded docker-compose.override.yml
+    # and built the dev images: the production build (tsc && vite build,
+    # compiled services, Nginx with the CSP) was never tested, and a frontend
+    # that did not build at all still passed. Also applies to the test
+    # scripts that run "docker compose exec".
+    env:
+      COMPOSE_FILE: docker-compose.yml
     steps:
       - name: Checkout repository code
         uses: actions/checkout@v4
