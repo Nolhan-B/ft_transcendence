@@ -270,7 +270,7 @@ const withTimeout = (promise, ms = 5000) => {
     console.log("✅ Friend event received on all tabs.");
 
     // ==========================================
-    // TEST 5 : blocage
+    // TEST 5: blocking
     // ==========================================
     const eve = await createAccount("ci_eve");
     const frank = await createAccount("ci_frank");
@@ -281,42 +281,42 @@ const withTimeout = (promise, ms = 5000) => {
       });
     await asUser(eve, "POST", `/friends/request/${frank.user.id}`);
     const frankAccept = await asUser(frank, "POST", `/friends/accept/${eve.user.id}`);
-    assert(frankAccept.ok, `Eve et Frank doivent devenir amis (${frankAccept.status})`);
+    assert(frankAccept.ok, `Eve and Frank must become friends (${frankAccept.status})`);
 
-    // Message envoye pendant que Frank est absent, puis Frank bloque Eve :
-    // il ne doit pas le recevoir en se connectant
+    // Message sent while Frank is away, then Frank blocks Eve:
+    // he must not receive it when connecting
     const eveTab = await openTab(eve);
     await new Promise((r) => setTimeout(r, 500));
-    eveTab.ws.send(JSON.stringify({ type: "direct_message", receiverId: frank.user.id, content: "Avant le blocage" }));
+    eveTab.ws.send(JSON.stringify({ type: "direct_message", receiverId: frank.user.id, content: "Before the block" }));
     await new Promise((r) => setTimeout(r, 500));
     const block = await asUser(frank, "POST", `/blocks/${eve.user.id}`);
-    assert(block.ok, `Le blocage doit réussir (${block.status})`);
+    assert(block.ok, `The block must succeed (${block.status})`);
     const frankTab1 = await openTab(frank);
     await new Promise((r) => setTimeout(r, 1500));
     assert(
-      !frankTab1.inbox.some(isDm("Avant le blocage")),
-      "Un message en attente d'une personne bloquée ne doit pas être livré",
+      !frankTab1.inbox.some(isDm("Before the block")),
+      "A pending message from a blocked person must not be delivered",
     );
-    console.log("✅ Messages en attente d'un utilisateur bloqué non livrés.");
+    console.log("✅ Pending messages from a blocked user not delivered.");
 
-    // Frank bloque depuis un autre onglet : cet onglet-ci retire Eve aussi
+    // Frank blocks from another tab: this tab removes Eve too
     await asUser(frank, "DELETE", `/blocks/${eve.user.id}`);
     await asUser(frank, "POST", `/blocks/${eve.user.id}`);
     await waitIn(
       frankTab1,
       (m) => m.type === "friend_removed" && m.userId === eve.user.id,
-      "Blocage depuis un autre onglet de Frank",
+      "Block from another tab of Frank",
     );
-    console.log("✅ Les autres onglets de celui qui bloque sont prévenus.");
+    console.log("✅ The blocker's other tabs are notified.");
 
-    // Bloquer et debloquer en meme temps : jamais d'erreur serveur
+    // Block and unblock at the same time: never a server error
     const race = await Promise.all(
       ["DELETE", "POST", "DELETE", "POST", "DELETE", "POST"].map((m) =>
         asUser(frank, m, `/blocks/${eve.user.id}`).then((r) => r.status),
       ),
     );
-    assert(race.every((s) => s < 500), `Blocage concurrent : erreur serveur (${race.join(",")})`);
-    console.log("✅ Bloquer et débloquer en même temps ne casse rien.");
+    assert(race.every((s) => s < 500), `Concurrent block: server error (${race.join(",")})`);
+    console.log("✅ Blocking and unblocking at the same time breaks nothing.");
 
     for (const tab of [aliceTab1, aliceTab2, bobTab2, bobTab3, eveTab, frankTab1]) tab.ws.close();
 
