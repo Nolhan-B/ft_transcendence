@@ -9,8 +9,14 @@ COPY shared/package*.json ./shared/
 COPY services/chat/package*.json ./services/chat/
 
 # Mount host npm cache to install dependencies via workspaces
-RUN --mount=type=cache,target=/root/.npm \
-    npm install --workspace=chat-service --workspace=shared
+# A fresh machine (no npm cache) builds the 5 images at once: npm installs
+# failed now and then (network errors, or esbuild's binary run right after
+# being written: ETXTBSY), and make up stopped. sharing=locked makes the
+# installs take turns on the shared cache, network errors are retried, and
+# a failed install gets a second try.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm install --fetch-retries=5 --workspace=chat-service --workspace=shared \
+    || npm install --fetch-retries=5 --workspace=chat-service --workspace=shared
 
 # Build shared package (generates Prisma Client and compiles shared TS)
 COPY shared ./shared
